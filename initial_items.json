@@ -8,8 +8,8 @@
         "sort_order": 1,
         "image_url": "images\/knafeh_charcoal.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 2,
@@ -20,68 +20,68 @@
         "sort_order": 1,
         "image_url": "uploads\/dish_6aca17cc5ae6b_1791629260.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 3,
         "name": "كنافة مبرومة بالجبنة",
-        "description": "كنافة مبرومة محشوة بالجبنة",
+        "description": "كنافة مبرومة",
         "price": "42.00",
         "category": "الكنافة",
         "sort_order": 1,
         "image_url": "uploads\/dish_6aca1552c6b47_1791628626.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 19:08:34"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:33:55"
     },
     {
         "id": 4,
         "name": "كنافة بالقشطة",
-        "description": "عجينة ناعمة \/ خشنة + قشطة فاخرة.",
+        "description": "عجينة ناعمة \/ خشنة + قشطة",
         "price": "8.00",
         "category": "الكنافة",
         "sort_order": 1,
         "image_url": "images\/knafeh_charcoal.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:34:15"
     },
     {
         "id": 5,
         "name": "كنافة دايت",
-        "description": "عجينة ناعمة \/ خشنة خفيفة السكر والدهون.",
+        "description": "عجينة ناعمة \/ خشنة ,سكر دايت",
         "price": "10.00",
         "category": "الكنافة",
         "sort_order": 1,
         "image_url": "images\/knafeh_charcoal.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:35:20"
     },
     {
         "id": 6,
         "name": "كنافة البيستاشيو",
-        "description": "عجينة ناعمة \/ خشنة + زبدة الفستق الحلبي الفاخرة.",
+        "description": "عجينة ناعمة \/ خشنة + زبدة الفستق الحلبي",
         "price": "10.00",
         "category": "الكنافة",
         "sort_order": 1,
         "image_url": "uploads\/dish_6acac8f74b8c8_1791674615.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:35:38"
     },
     {
         "id": 7,
         "name": "كنافة النوتيلا",
-        "description": "عجينة ناعمة \/ خشنة + نوتيلا أصلية غنية.",
+        "description": "عجينة ناعمة \/ خشنة + نوتيلا",
         "price": "10.00",
         "category": "الكنافة",
         "sort_order": 1,
         "image_url": "uploads\/dish_6acac8e33d4cf_1791674595.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:35:54"
     },
     {
         "id": 8,
@@ -92,20 +92,20 @@
         "sort_order": 1,
         "image_url": "uploads\/dish_6acac8cfd70e7_1791674575.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 9,
         "name": "اليوزباشي",
-        "description": "عجينة ناعمة \/ خشنة + فستق حلبي مطحون + الجبنة \/ قشطة \/ بوظة.",
+        "description": "عجينة ناعمة \/ خشنة + فستق حلبي مطحون + الجبنة \/ قشطة",
         "price": "10.00",
         "category": "الكنافة",
         "sort_order": 1,
         "image_url": "images\/knafeh_charcoal.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:36:19"
     },
     {
         "id": 10,
@@ -115,105 +115,105 @@
         "category": "الكنافة",
         "sort_order": 1,
         "image_url": "uploads\/dish_6aca13973e4b7_1791628183.jpg",
-        "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "is_available": 0,
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:36:31"
     },
     {
         "id": 11,
         "name": "عصملية أبو سير",
-        "description": "فستق حلبي حب + عجينة ناعمة \/ خشنة + فستق حلبي مطحون + الجبنة \/ قشطة \/ بوظة.",
+        "description": "فستق حلبي حب + عجينة ناعمة \/ خشنة + فستق حلبي مطحون + الجبنة \/ قشطة",
         "price": "14.00",
         "category": "الكنافة",
         "sort_order": 1,
         "image_url": "uploads\/dish_6aca28551e3e0_1791633493.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:36:55"
     },
     {
         "id": 12,
         "name": "فطير بالقشطة (شفايف)",
-        "description": "رقائق مورقة ذهبية محشوة بالقشطة الطازجة والقطر المعطر.",
+        "description": "",
         "price": "7.00",
         "category": "حلويات شرقية وتركية وشامية",
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca17542b562_1791629140.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:37:20"
     },
     {
         "id": 13,
         "name": "فطير بالجبنة",
-        "description": "فطير مورق محشو بالجبنة",
-        "price": "7.00",
+        "description": "",
+        "price": "8.00",
         "category": "حلويات شرقية وتركية وشامية",
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca16e659ed8_1791629030.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:38:18"
     },
     {
         "id": 14,
         "name": "كلاج بالجبنة",
-        "description": "رولات الكلاج المقرمشة الشهيرة بحشوة الجبنة الفاخرة.",
+        "description": "",
         "price": "7.00",
         "category": "حلويات شرقية وتركية وشامية",
         "sort_order": 2,
         "image_url": "images\/kellaj_cheese.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:38:54"
     },
     {
         "id": 15,
         "name": "بسكوت شهرزاد",
-        "description": "بسكوت مقرمش خفيف محشو بالقشطة ومغطى بالفستق الحلبي.",
+        "description": "",
         "price": "7.00",
         "category": "حلويات شرقية وتركية وشامية",
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca16bf56ac6_1791628991.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:39:09"
     },
     {
         "id": 16,
         "name": "بين النارين",
-        "description": "طبقتان من شعيرية الكنافة المحمصة يتوسطهما قلب غني من القشطة الفاخرة.",
+        "description": "",
         "price": "7.00",
         "category": "حلويات شرقية وتركية وشامية",
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca169b16986_1791628955.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:39:26"
     },
     {
         "id": 17,
         "name": "خدود الست بالقشطة الطبيعية",
-        "description": "حبات دائرية مورقة بالسمن البلدي محشوة بقشطة طبيعية وفستق.",
+        "description": "",
         "price": "7.00",
         "category": "حلويات شرقية وتركية وشامية",
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca1677ecfbb_1791628919.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:39:52"
     },
     {
         "id": 18,
         "name": "حلاوة الجبن",
-        "description": "لفائف رقائق الجبن والسميد الطرية المحشوة بقشطة فاخرة",
+        "description": "",
         "price": "8.00",
         "category": "حلويات شرقية وتركية وشامية",
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca163aa41e9_1791628858.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:40:14"
     },
     {
         "id": 19,
@@ -224,32 +224,32 @@
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca1619a40de_1791628825.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 20,
         "name": "أصابع الفستق الحلبي",
-        "description": "مبرومة فاخرة محشوة بالفستق الحلبي الأخضر المحمص بدون أي إضافات.",
+        "description": "",
         "price": "7.00",
         "category": "حلويات شرقية وتركية وشامية",
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca16017d539_1791628801.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:40:45"
     },
     {
         "id": 21,
         "name": "أصابع الجوز",
-        "description": "أصابع بقلاوة مقرمشة محشوة بالجوز البلدي المجروش والمتبل بالقرفة.",
+        "description": "",
         "price": "7.00",
         "category": "حلويات شرقية وتركية وشامية",
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca15c992c80_1791628745.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:41:06"
     },
     {
         "id": 22,
@@ -260,44 +260,44 @@
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca283cdfdc8_1791633468.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 23,
         "name": "بقلاوة تركية (مثلثات)",
-        "description": "مثلثات بقلاوة تركية مورقة غنية بالفستق الحلبي والقشطة.",
+        "description": "مثلثات بقلاوة تركية غنية بالفستق الحلبي",
         "price": "12.00",
         "category": "حلويات شرقية وتركية وشامية",
         "sort_order": 2,
         "image_url": "images\/baklava_turkish.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:41:35"
     },
     {
         "id": 24,
         "name": "عش البلبل",
-        "description": "أعشاش كنافة مقرمشة محشوة بالنوتيلا أو اللوتس او القشطة",
+        "description": "محشوة بالنوتيلا أو اللوتس او القشطة",
         "price": "1.00",
         "category": "حلويات شرقية وتركية وشامية",
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca156cab37a_1791628652.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:42:00"
     },
     {
         "id": 25,
         "name": "تريليتشيا (كيكة الكراميل التركية)",
-        "description": "كيكة الحليب والكراميل التركية الإسفنجية المنعشة المشربة بثلاثة أنواع حليب.",
+        "description": "كيكة الحليب والكراميل التركية الإسفنجية المنعشة",
         "price": "10.00",
         "category": "حلويات شرقية وتركية وشامية",
         "sort_order": 2,
         "image_url": "images\/trilece-cake.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:42:21"
     },
     {
         "id": 26,
@@ -308,8 +308,8 @@
         "sort_order": 3,
         "image_url": "uploads\/dish_6aca0ff7526d5_1791627255.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 27,
@@ -320,8 +320,8 @@
         "sort_order": 4,
         "image_url": "images\/shahrazad_biscuit.jpg",
         "is_available": 0,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 28,
@@ -332,8 +332,8 @@
         "sort_order": 4,
         "image_url": "uploads\/dish_6acac91ac6078_1791674650.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 29,
@@ -344,8 +344,8 @@
         "sort_order": 4,
         "image_url": "uploads\/dish_6acac90ad8df5_1791674634.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 30,
@@ -356,8 +356,8 @@
         "sort_order": 4,
         "image_url": "uploads\/dish_6aca286f82545_1791633519.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 31,
@@ -368,8 +368,8 @@
         "sort_order": 4,
         "image_url": "uploads\/dish_6aca186bec8c8_1791629419.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 32,
@@ -380,8 +380,8 @@
         "sort_order": 4,
         "image_url": "uploads\/dish_6acbb2c4f04d1_1791734468.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 19:01:08"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 33,
@@ -392,8 +392,8 @@
         "sort_order": 4,
         "image_url": "uploads\/dish_6aca182e271df_1791629358.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 13:06:41",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 34,
@@ -404,8 +404,8 @@
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca2823c9061_1791633443.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 14:44:05",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 35,
@@ -416,8 +416,8 @@
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca28133bd11_1791633427.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 14:44:56",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     },
     {
         "id": 36,
@@ -428,7 +428,7 @@
         "sort_order": 2,
         "image_url": "uploads\/dish_6aca2803d88de_1791633411.jpg",
         "is_available": 1,
-        "created_at": "2026-10-10 14:49:02",
-        "updated_at": "2026-10-11 02:32:45"
+        "created_at": "2026-12-02 00:30:02",
+        "updated_at": "2026-12-02 00:30:02"
     }
 ]
