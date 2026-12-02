@@ -1,0 +1,39 @@
+# ====================================================================
+# Vercel Static Deployment Allowlist (.vercelignore)
+# Only intended public static menu assets are eligible for deployment.
+# All backend PHP scripts, SQL schemas, installers, and docs are excluded.
+# ====================================================================
+
+# 1. Default-deny everything in the repository root
+/*
+
+# 2. Explicitly allow only required public frontend files & folders
+!/index.html
+!/style.css
+!/api_config.js
+!/app.js
+!/insta_qr.png
+!/images/
+!/images/*
+!/uploads/
+!/uploads/*
+
+# 3. Defense-in-depth: block any backend/config/sensitive extensions anywhere
+*.php
+*.sql
+*.md
+*.json
+!/vercel.json
+*.py
+*.sh
+*.bat
+*.ps1
+*.log
+.gitkeep
+.*
+CNAME
+200.html
+qrcode.png
+scripts/
+dist-static/
+tmp_rl/

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "https://osmanli-admin.kesug.com/index.php",
+      "statusCode": 302
+    },
+    {
+      "source": "/:path*",
+      "destination": "https://osmanli-admin.kesug.com/index.php",
+      "statusCode": 302
+    }
+  ]
+}

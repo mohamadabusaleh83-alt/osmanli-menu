@@ -4,12 +4,16 @@
  * Osmanli Menu Project (1854) - Database Connection
  */
 
-// إعدادات الاتصال (localhost / 127.0.0.1, user: root, بدون كلمة مرور)
-$db_host = getenv('DB_HOST') ?: 'localhost';
-$db_port = getenv('DB_PORT') ?: '3306';
-$db_name = getenv('DB_NAME') ?: 'osmanli_db';
-$db_user = getenv('DB_USER') ?: 'root';
-$db_pass = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
+require_once __DIR__ . '/env_loader.php';
+
+// إعدادات الاتصال (من متغيرات البيئة أو .env، مع بديل محلي للتطوير فقط)
+$app_env = strtolower((string)(osmanliEnv('APP_ENV', 'local') ?? 'local'));
+$db_host = osmanliEnv('DB_HOST', 'localhost') ?: 'localhost';
+$db_port = osmanliEnv('DB_PORT', '3306') ?: '3306';
+$db_name = osmanliEnv('DB_NAME', 'osmanli_db') ?: 'osmanli_db';
+$db_user = osmanliEnv('DB_USER', 'root') ?: 'root';
+$db_pass_raw = osmanliEnv('DB_PASS', '');
+$db_pass = $db_pass_raw !== null ? $db_pass_raw : '';
 
 $pdo_options = [
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
@@ -21,8 +25,10 @@ $pdo_options = [
 $pdo = null;
 $db_error = null;
 
-// محاولة الاتصال بـ localhost أولاً ثم 127.0.0.1 كبديل فوري
-$hosts_to_try = array_unique([$db_host, 'localhost', '127.0.0.1']);
+// في بيئة الإنتاج نستخدم المضيف المحدد حصراً؛ محلياً نجرب localhost و127.0.0.1
+$hosts_to_try = ($app_env === 'production')
+    ? [$db_host]
+    : array_values(array_unique([$db_host, 'localhost', '127.0.0.1']));
 
 foreach ($hosts_to_try as $h) {
     try {
@@ -32,7 +38,8 @@ foreach ($hosts_to_try as $h) {
         $db_error = null;
         break;
     } catch (PDOException $e) {
-        $db_error = $e->getMessage();
+        error_log('Osmanli DB connection failed (' . $h . '): ' . $e->getMessage());
+        $db_error = 'Database connection unavailable.';
     }
 }
 
@@ -43,13 +50,10 @@ foreach ($hosts_to_try as $h) {
  * @throws Exception
  */
 function getDBConnection(): PDO {
-    global $pdo, $db_error, $db_host, $db_name;
+    global $pdo;
     if ($pdo instanceof PDO) {
         return $pdo;
     }
-    
-    $msg = "تعذر الاتصال بقاعدة بيانات مشروع 'عصملي' ({$db_name}@{$db_host}).\n";
-    $msg .= "السبب: " . ($db_error ?: 'غير محدد') . "\n";
-    $msg .= "يرجى التأكد من تشغيل خادم MySQL في XAMPP واستيراد ملف schema.sql أو زيارة setup.php للتهيئة الآلية.";
-    throw new Exception($msg);
+
+    throw new Exception('تعذر الاتصال بقاعدة البيانات حالياً. يرجى المحاولة لاحقاً.');
 }

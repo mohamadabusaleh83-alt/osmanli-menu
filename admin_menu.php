@@ -7,8 +7,10 @@
 
 require_once __DIR__ . '/auth_check.php';
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/admin_service.php';
 
 $pdo = getDBConnection();
+$csrf_token = getCsrfToken();
 
 $message = '';
 $error = '';
@@ -22,368 +24,14 @@ if (isset($_SESSION['flash_error'])) {
     unset($_SESSION['flash_error']);
 }
 
-// دالة مساعدة لتحديد ترتيب القسم
-function getCategorySortOrder($category): int {
-    $map = [
-        'الكنافة' => 1,
-        'حلويات شرقية وتركية وشامية' => 2,
-        'البوكسات والمشكل' => 3,
-        'النثريات والإضافات (البوظة، القشطة، النواشف)' => 4
-    ];
-    return $map[$category] ?? 1;
-}
+handleAdminPostRequest($pdo);
 
-// دالة مساعدة لرفع الصور والتحقق منها
-function handleImageUpload($file, $existingPath = null) {
-    if (!isset($file) || $file['error'] === UPLOAD_ERR_NO_FILE) {
-        return $existingPath ?: 'images/knafeh_charcoal.jpg';
-    }
-
-    if ($file['error'] !== UPLOAD_ERR_OK) {
-        throw new Exception("خطأ أثناء رفع الصورة: رمز الخطأ " . $file['error']);
-    }
-
-    if ($file['size'] > 10 * 1024 * 1024) {
-        throw new Exception("حجم الصورة كبير جداً، الحد الأقصى المسموح به هو 10 ميغابايت.");
-    }
-
-    $finfo = new finfo(FILEINFO_MIME_TYPE);
-    $mime = $finfo->file($file['tmp_name']);
-    $allowed_mimes = [
-        'image/jpeg' => 'jpg',
-        'image/png'  => 'png',
-        'image/webp' => 'webp',
-        'image/gif'  => 'gif'
-    ];
-
-    if (!array_key_exists($mime, $allowed_mimes)) {
-        throw new Exception("صيغة الصورة غير مدعومة. الصيغ المسموحة: JPG, PNG, WEBP, GIF.");
-    }
-
-    $ext = $allowed_mimes[$mime];
-    $upload_dir = __DIR__ . '/uploads';
-    if (!is_dir($upload_dir)) {
-        mkdir($upload_dir, 0777, true);
-    }
-
-    $filename = 'dish_' . uniqid() . '_' . time() . '.' . $ext;
-    $destination = $upload_dir . '/' . $filename;
-
-    if (!move_uploaded_file($file['tmp_name'], $destination)) {
-        throw new Exception("فشل نقل الملف المرفوع إلى مجلد uploads.");
-    }
-
-    if ($existingPath && strpos($existingPath, 'uploads/') === 0 && file_exists(__DIR__ . '/' . $existingPath)) {
-        @unlink(__DIR__ . '/' . $existingPath);
-    }
-
-    return 'uploads/' . $filename;
-}
-
-// دالة مساعدة لمعالجة مصفوفة الأحجام والأسعار القادمة من النموذج
-function extractVariantsFromPost(): array {
-    $names = $_POST['size_names'] ?? [];
-    $prices = $_POST['size_prices'] ?? [];
-    $variants = [];
-
-    if (is_array($names) && is_array($prices)) {
-        for ($i = 0; $i < count($names); $i++) {
-            $sname = trim($names[$i] ?? '');
-            $sprice = trim($prices[$i] ?? '');
-            if ($sname !== '' && is_numeric($sprice) && floatval($sprice) >= 0) {
-                $variants[] = [
-                    'size_name' => $sname,
-                    'price'     => floatval($sprice)
-                ];
-            }
-        }
-    }
-
-    // إذا لم يُدخل المستخدم أحجاماً، نعتمد الحجم والسعر الافتراضي
-    if (empty($variants)) {
-        $single_price = floatval($_POST['single_price'] ?? 0);
-        $variants[] = [
-            'size_name' => 'سعر موحد',
-            'price'     => $single_price
-        ];
-    }
-
-    return $variants;
-}
-
-// ========================================================
-// معالجة طلبات POST (Create, Update, Delete, Toggle, Addons)
-// ========================================================
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = $_POST['action'] ?? '';
-
-    // 1. إضافة صنف جديد (Create with Multiple Sizes)
-    if ($action === 'add') {
-        $name = trim($_POST['name'] ?? '');
-        $description = trim($_POST['description'] ?? '');
-        $category = trim($_POST['category'] ?? '');
-        $custom_category = trim($_POST['custom_category'] ?? '');
-        $is_available = isset($_POST['is_available']) ? 1 : 0;
-
-        if (!empty($custom_category)) {
-            $category = $custom_category;
-        }
-
-        $variants = extractVariantsFromPost();
-        $base_price = min(array_column($variants, 'price'));
-
-        if (empty($name)) {
-            $_SESSION['flash_error'] = 'يرجى إدخال اسم الصنف.';
-        } elseif (empty($category)) {
-            $_SESSION['flash_error'] = 'يرجى اختيار أو إدخال قسم للصنف.';
-        } else {
-            try {
-                $image_url = handleImageUpload($_FILES['image'] ?? null);
-
-                $pdo->beginTransaction();
-
-                $sort_order = getCategorySortOrder($category);
-
-                // إضافة الصنف في جدول menu_items مع ترتيب القسم
-                $stmt = $pdo->prepare("INSERT INTO menu_items (name, description, price, category, sort_order, image_url, is_available) VALUES (?, ?, ?, ?, ?, ?, ?)");
-                $stmt->execute([$name, $description, $base_price, $category, $sort_order, $image_url, $is_available]);
-                $new_item_id = $pdo->lastInsertId();
-
-                // إضافة الأحجام والأسعار في جدول item_variants
-                $stmt_var = $pdo->prepare("INSERT INTO item_variants (item_id, size_name, price) VALUES (?, ?, ?)");
-                foreach ($variants as $v) {
-                    $stmt_var->execute([$new_item_id, $v['size_name'], $v['price']]);
-                }
-
-                $pdo->commit();
-                $_SESSION['flash_success'] = "تمت إضافة الصنف [{$name}] مع " . count($variants) . " خيارات حجم وسعر بنجاح!";
-            } catch (Exception $e) {
-                if ($pdo->inTransaction()) {
-                    $pdo->rollBack();
-                }
-                $_SESSION['flash_error'] = "فشلت الإضافة: " . $e->getMessage();
-            }
-        }
-        header("Location: admin_menu.php");
-        exit;
-    }
-
-    // 2. تعديل صنف وأحجامه (Update with Multiple Sizes)
-    elseif ($action === 'edit') {
-        $id = intval($_POST['id'] ?? 0);
-        $name = trim($_POST['name'] ?? '');
-        $description = trim($_POST['description'] ?? '');
-        $category = trim($_POST['category'] ?? '');
-        $custom_category = trim($_POST['custom_category'] ?? '');
-        $is_available = isset($_POST['is_available']) ? 1 : 0;
-        $existing_image = trim($_POST['existing_image'] ?? 'images/knafeh_charcoal.jpg');
-
-        if (!empty($custom_category)) {
-            $category = $custom_category;
-        }
-
-        $variants = extractVariantsFromPost();
-        $base_price = min(array_column($variants, 'price'));
-
-        if ($id <= 0 || empty($name)) {
-            $_SESSION['flash_error'] = 'بيانات التعديل غير مكتملة.';
-        } else {
-            try {
-                $image_url = handleImageUpload($_FILES['image'] ?? null, $existing_image);
-
-                $pdo->beginTransaction();
-
-                $sort_order = getCategorySortOrder($category);
-
-                // تحديث بيانات الصنف الأساسية وترتيبه
-                $stmt = $pdo->prepare("UPDATE menu_items SET name = ?, description = ?, price = ?, category = ?, sort_order = ?, image_url = ?, is_available = ? WHERE id = ?");
-                $stmt->execute([$name, $description, $base_price, $category, $sort_order, $image_url, $is_available, $id]);
-
-                // مسح الأحجام القديمة للصنف وإعادة إدخال الأحجام المعدلة
-                $del_var = $pdo->prepare("DELETE FROM item_variants WHERE item_id = ?");
-                $del_var->execute([$id]);
-
-                $stmt_var = $pdo->prepare("INSERT INTO item_variants (item_id, size_name, price) VALUES (?, ?, ?)");
-                foreach ($variants as $v) {
-                    $stmt_var->execute([$id, $v['size_name'], $v['price']]);
-                }
-
-                $pdo->commit();
-                $_SESSION['flash_success'] = "تم تحديث بيانات وأسعار الصنف [{$name}] بنجاح (" . count($variants) . " أحجام)!";
-            } catch (Exception $e) {
-                if ($pdo->inTransaction()) {
-                    $pdo->rollBack();
-                }
-                $_SESSION['flash_error'] = "فشل التعديل: " . $e->getMessage();
-            }
-        }
-        header("Location: admin_menu.php");
-        exit;
-    }
-
-    // 3. حذف صنف (Delete)
-    elseif ($action === 'delete') {
-        $id = intval($_POST['id'] ?? 0);
-        if ($id > 0) {
-            try {
-                $stmt = $pdo->prepare("SELECT name, image_url FROM menu_items WHERE id = ?");
-                $stmt->execute([$id]);
-                $item = $stmt->fetch();
-
-                if ($item) {
-                    if (strpos($item['image_url'], 'uploads/') === 0 && file_exists(__DIR__ . '/' . $item['image_url'])) {
-                        @unlink(__DIR__ . '/' . $item['image_url']);
-                    }
-                    $del_stmt = $pdo->prepare("DELETE FROM menu_items WHERE id = ?");
-                    $del_stmt->execute([$id]);
-                    $_SESSION['flash_success'] = "تم حذف الصنف [{$item['name']}] نهائياً مع كافة أحجامه.";
-                }
-            } catch (Exception $e) {
-                $_SESSION['flash_error'] = "فشل الحذف: " . $e->getMessage();
-            }
-        }
-        header("Location: admin_menu.php");
-        exit;
-    }
-
-    // 4. تبديل حالة توفر الصنف (Toggle Availability)
-    elseif ($action === 'toggle_status') {
-        $id = intval($_POST['id'] ?? 0);
-        if ($id > 0) {
-            try {
-                $stmt = $pdo->prepare("UPDATE menu_items SET is_available = 1 - is_available WHERE id = ?");
-                $stmt->execute([$id]);
-
-                $fetch_stmt = $pdo->prepare("SELECT name, is_available FROM menu_items WHERE id = ?");
-                $fetch_stmt->execute([$id]);
-                $row = $fetch_stmt->fetch();
-
-                $status_text = $row['is_available'] ? 'متوفر حالياً للزبائن' : 'غير متوفر (مخفي من المنيو العام)';
-                $_SESSION['flash_success'] = "تم تغيير حالة الصنف [{$row['name']}] إلى: {$status_text}.";
-            } catch (Exception $e) {
-                $_SESSION['flash_error'] = "فشل تبديل الحالة: " . $e->getMessage();
-            }
-        }
-        header("Location: admin_menu.php");
-        exit;
-    }
-
-    // 5. إدارة الإضافات (Add / Toggle / Delete Addons)
-    elseif ($action === 'add_addon') {
-        $addon_name = trim($_POST['addon_name'] ?? '');
-        $addon_price = floatval($_POST['addon_price'] ?? 0);
-        if (!empty($addon_name) && $addon_price >= 0) {
-            $stmt = $pdo->prepare("INSERT INTO item_addons (name, price, is_available) VALUES (?, ?, 1)");
-            $stmt->execute([$addon_name, $addon_price]);
-            $_SESSION['flash_success'] = "تمت إضافة الإضافة [{$addon_name}] بسعر {$addon_price} ₪ بنجاح!";
-        }
-        header("Location: admin_menu.php#addons-section");
-        exit;
-    }
-    elseif ($action === 'toggle_addon') {
-        $id = intval($_POST['id'] ?? 0);
-        if ($id > 0) {
-            $pdo->prepare("UPDATE item_addons SET is_available = 1 - is_available WHERE id = ?")->execute([$id]);
-            $_SESSION['flash_success'] = "تم تغيير حالة توفر الإضافة بنجاح.";
-        }
-        header("Location: admin_menu.php#addons-section");
-        exit;
-    }
-    elseif ($action === 'delete_addon') {
-        $id = intval($_POST['id'] ?? 0);
-        if ($id > 0) {
-            $pdo->prepare("DELETE FROM item_addons WHERE id = ?")->execute([$id]);
-            $_SESSION['flash_success'] = "تم حذف الإضافة بنجاح.";
-        }
-        header("Location: admin_menu.php#addons-section");
-        exit;
-    }
-
-    // 6. حذف ملاحظة/تقييم الزبون (Delete Customer Feedback)
-    elseif ($action === 'delete_feedback') {
-        $fid = intval($_POST['feedback_id'] ?? 0);
-        if ($fid > 0) {
-            $stmt = $pdo->prepare("DELETE FROM customer_feedback WHERE id = ?");
-            $stmt->execute([$fid]);
-            $_SESSION['flash_success'] = "تم حذف ملاحظة الزبون بنجاح.";
-        }
-        header("Location: admin_menu.php#feedback-section");
-        exit;
-    }
-}
-
-// ========================================================
-// جلب الإحصائيات والأصناف والأحجام والإضافات والتقييمات
-// ========================================================
-
-// 1. الإحصائيات العامة
-$stats = $pdo->query("SELECT 
-    COUNT(*) AS total,
-    SUM(CASE WHEN is_available = 1 THEN 1 ELSE 0 END) AS available_count,
-    SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END) AS hidden_count,
-    COUNT(DISTINCT category) AS categories_count
-FROM menu_items")->fetch();
-
-$variants_total_count = $pdo->query("SELECT COUNT(*) FROM item_variants")->fetchColumn();
-$addons_total_count = $pdo->query("SELECT COUNT(*) FROM item_addons")->fetchColumn();
-
-// إحصائيات تقييمات وملاحظات الزبائن (Customer Feedback)
-$feedback_stats = $pdo->query("SELECT 
-    COUNT(*) AS total_feedback,
-    COALESCE(AVG(rating), 0) AS avg_rating
-FROM customer_feedback")->fetch();
-
-$feedback_items = $pdo->query("SELECT * FROM customer_feedback ORDER BY created_at DESC")->fetchAll();
-
-// 2. قائمة الأقسام الفريدة بالترتيب المعتمد
-$categories_list = $pdo->query("SELECT category FROM menu_items GROUP BY category ORDER BY MIN(sort_order) ASC, category ASC")->fetchAll(PDO::FETCH_COLUMN);
-
-// 3. فلترة البيانات
 $filter_category = trim($_GET['category'] ?? '');
 $filter_status = trim($_GET['status'] ?? '');
 $search_query = trim($_GET['search'] ?? '');
 
-$sql = "SELECT * FROM menu_items WHERE 1=1";
-$params = [];
-
-if (!empty($filter_category)) {
-    $sql .= " AND category = ?";
-    $params[] = $filter_category;
-}
-
-if ($filter_status === 'available') {
-    $sql .= " AND is_available = 1";
-} elseif ($filter_status === 'hidden') {
-    $sql .= " AND is_available = 0";
-}
-
-if (!empty($search_query)) {
-    $sql .= " AND (name LIKE ? OR description LIKE ?)";
-    $params[] = "%{$search_query}%";
-    $params[] = "%{$search_query}%";
-}
-
-$sql .= " ORDER BY sort_order ASC, id ASC";
-
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
-$items = $stmt->fetchAll();
-
-// 4. جلب جميع الأحجام والأسعار وربطها بالأصناف
-$stmt_all_vars = $pdo->query("SELECT * FROM item_variants ORDER BY price ASC");
-$all_variants = $stmt_all_vars->fetchAll();
-$variants_by_item = [];
-foreach ($all_variants as $v) {
-    $variants_by_item[$v['item_id']][] = $v;
-}
-
-foreach ($items as &$item) {
-    $item['variants'] = $variants_by_item[$item['id']] ?? [];
-}
-unset($item);
-
-// 5. جلب الإضافات
-$addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
+$dashboard = fetchAdminDashboardData($pdo, $filter_category, $filter_status, $search_query);
+extract($dashboard);
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -1583,6 +1231,7 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
                     <div class="table-actions" style="justify-content: center;">
                       <!-- زر تبديل الحالة السريع -->
                       <form method="POST" action="admin_menu.php" style="display: inline;">
+                        <?= renderCsrfField($csrf_token) ?>
                         <input type="hidden" name="action" value="toggle_status">
                         <input type="hidden" name="id" value="<?= $item['id'] ?>">
                         <button type="submit" class="btn-action-icon <?= $item['is_available'] ? 'btn-toggle-on' : 'btn-toggle-off' ?>" title="<?= $item['is_available'] ? 'إخفاء الصنف من المنيو' : 'إظهار الصنف في المنيو' ?>">
@@ -1596,7 +1245,7 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
                       </button>
 
                       <!-- زر الحذف -->
-                      <button type="button" class="btn-action-icon btn-delete-item" title="حذف الصنف" onclick="openDeleteModal(<?= $item['id'] ?>, '<?= addslashes(htmlspecialchars($item['name'])) ?>')">
+                      <button type="button" class="btn-action-icon btn-delete-item" title="حذف الصنف" onclick='openDeleteModal(<?= intval($item['id']) ?>, <?= json_encode($item['name'] ?? '', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>)'>
                         <i class="fa-solid fa-trash-can"></i>
                       </button>
                     </div>
@@ -1630,6 +1279,7 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
             </div>
             <div class="table-actions">
               <form method="POST" action="admin_menu.php" style="display:inline;">
+                <?= renderCsrfField($csrf_token) ?>
                 <input type="hidden" name="action" value="toggle_addon">
                 <input type="hidden" name="id" value="<?= $ad['id'] ?>">
                 <button type="submit" class="btn-action-icon <?= $ad['is_available'] ? 'btn-toggle-on' : 'btn-toggle-off' ?>" title="<?= $ad['is_available'] ? 'تعطيل الإضافة' : 'تفعيل الإضافة' ?>">
@@ -1637,6 +1287,7 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
                 </button>
               </form>
               <form method="POST" action="admin_menu.php" style="display:inline;" onsubmit="return confirm('هل تريد حذف هذه الإضافة بالتأكيد؟');">
+                <?= renderCsrfField($csrf_token) ?>
                 <input type="hidden" name="action" value="delete_addon">
                 <input type="hidden" name="id" value="<?= $ad['id'] ?>">
                 <button type="submit" class="btn-action-icon btn-delete-item" title="حذف الإضافة">
@@ -1733,6 +1384,7 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
                   </td>
                   <td style="text-align: center;">
                     <form method="POST" action="admin_menu.php" style="display:inline;" onsubmit="return confirm('هل تريد بالتأكيد حذف هذه الملاحظة نهائياً؟');">
+                      <?= renderCsrfField($csrf_token) ?>
                       <input type="hidden" name="action" value="delete_feedback">
                       <input type="hidden" name="feedback_id" value="<?= $fb['id'] ?>">
                       <button type="submit" class="btn-action-icon btn-delete-item" title="حذف الملاحظة">
@@ -1760,6 +1412,7 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
         <button type="button" class="btn-close-modal" onclick="closeModal('addModal')">&times;</button>
       </div>
       <form method="POST" action="admin_menu.php" enctype="multipart/form-data">
+        <?= renderCsrfField($csrf_token) ?>
         <input type="hidden" name="action" value="add">
         <div class="modal-body">
           <div class="form-row">
@@ -1847,6 +1500,7 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
         <button type="button" class="btn-close-modal" onclick="closeModal('editModal')">&times;</button>
       </div>
       <form method="POST" action="admin_menu.php" enctype="multipart/form-data">
+        <?= renderCsrfField($csrf_token) ?>
         <input type="hidden" name="action" value="edit">
         <input type="hidden" name="id" id="edit_id">
         <input type="hidden" name="existing_image" id="edit_existing_image">
@@ -1940,6 +1594,7 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
         <button type="button" class="btn-close-modal" onclick="closeModal('deleteModal')">&times;</button>
       </div>
       <form method="POST" action="admin_menu.php">
+        <?= renderCsrfField($csrf_token) ?>
         <input type="hidden" name="action" value="delete">
         <input type="hidden" name="id" id="delete_id">
         <div class="modal-body" style="text-align: center; padding: 25px 20px;">
@@ -1966,6 +1621,7 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
         <button type="button" class="btn-close-modal" onclick="closeModal('addAddonModal')">&times;</button>
       </div>
       <form method="POST" action="admin_menu.php">
+        <?= renderCsrfField($csrf_token) ?>
         <input type="hidden" name="action" value="add_addon">
         <div class="modal-body">
           <div class="modal-form-group">
@@ -2002,36 +1658,65 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
       });
     });
 
-    // دالة إضافة سطر حجم وسعر ديناميكياً
+    // دالة إضافة سطر حجم وسعر ديناميكياً باستخدام DOM الآمن (بدون innerHTML)
     function addVariantRow(modalType, sizeName = '', price = '') {
       const container = document.getElementById(modalType + '_variants_container');
+      if (!container) return;
+
       const row = document.createElement('div');
       row.className = 'variant-row';
-      row.innerHTML = `
-        <input type="text" name="size_names[]" value="${sizeName}" placeholder="اسم الحجم (مثال: XS أو شخصي)" required>
-        <input type="number" name="size_prices[]" value="${price}" step="0.5" min="0" placeholder="السعر بـ ₪" required style="max-width: 130px;">
-        <button type="button" class="btn-remove-variant" onclick="this.closest('.variant-row').remove()" title="حذف هذا الحجم">
-          <i class="fa-solid fa-trash-can"></i>
-        </button>
-      `;
+
+      const sizeInput = document.createElement('input');
+      sizeInput.type = 'text';
+      sizeInput.name = 'size_names[]';
+      sizeInput.value = sizeName !== null && sizeName !== undefined ? String(sizeName) : '';
+      sizeInput.placeholder = 'اسم الحجم (مثال: XS أو شخصي)';
+      sizeInput.required = true;
+
+      const priceInput = document.createElement('input');
+      priceInput.type = 'number';
+      priceInput.name = 'size_prices[]';
+      priceInput.value = price !== null && price !== undefined ? String(price) : '';
+      priceInput.step = '0.5';
+      priceInput.min = '0';
+      priceInput.placeholder = 'السعر بـ ₪';
+      priceInput.required = true;
+      priceInput.style.maxWidth = '130px';
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'btn-remove-variant';
+      removeBtn.title = 'حذف هذا الحجم';
+      removeBtn.addEventListener('click', () => {
+        row.remove();
+      });
+
+      const trashIcon = document.createElement('i');
+      trashIcon.className = 'fa-solid fa-trash-can';
+      removeBtn.appendChild(trashIcon);
+
+      row.appendChild(sizeInput);
+      row.appendChild(priceInput);
+      row.appendChild(removeBtn);
       container.appendChild(row);
     }
 
     // نماذج الأحجام السريعة
     function applyPreset(modalType, presetType) {
       const container = document.getElementById(modalType + '_variants_container');
+      if (!container) return;
       if (presetType === 'single') {
-        container.innerHTML = '';
+        container.replaceChildren();
         addVariantRow(modalType, 'سعر موحد', 15);
       } else if (presetType === 'knafeh') {
-        container.innerHTML = '';
+        container.replaceChildren();
         addVariantRow(modalType, 'XS', 8);
         addVariantRow(modalType, 'S', 12);
         addVariantRow(modalType, 'M', 22);
         addVariantRow(modalType, 'L', 42);
         addVariantRow(modalType, 'XL', 60);
       } else if (presetType === 'weight') {
-        container.innerHTML = '';
+        container.replaceChildren();
         addVariantRow(modalType, 'شخصي', 7);
         addVariantRow(modalType, '1 كيلو', 40);
       }
@@ -2041,21 +1726,30 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
     function openAddModal() {
       document.getElementById('add_preview').style.display = 'none';
       const container = document.getElementById('add_variants_container');
-      container.innerHTML = '';
+      container.replaceChildren();
       addVariantRow('add', 'XS', 8);
       addVariantRow('add', 'S', 12);
       addVariantRow('add', 'M', 22);
       openModal('addModal');
     }
 
+    function getSafeImagePath(rawPath) {
+      const path = String(rawPath || '').trim();
+      if (path.startsWith('images/') || path.startsWith('uploads/')) {
+        return path;
+      }
+      return 'images/knafeh_charcoal.jpg';
+    }
+
     // فتح نافذة التعديل وتعبئة البيانات والأحجام
     function openEditModal(item) {
       document.getElementById('edit_id').value = item.id;
-      document.getElementById('edit_name').value = item.name;
+      document.getElementById('edit_name').value = item.name ?? '';
       document.getElementById('edit_desc').value = item.description || '';
-      document.getElementById('edit_existing_image').value = item.image_url;
-      document.getElementById('edit_current_img').src = item.image_url;
-      document.getElementById('edit_is_available').checked = parseInt(item.is_available) === 1;
+      const safeImg = getSafeImagePath(item.image_url);
+      document.getElementById('edit_existing_image').value = safeImg;
+      document.getElementById('edit_current_img').src = safeImg;
+      document.getElementById('edit_is_available').checked = parseInt(item.is_available, 10) === 1;
 
       // اختيار القسم
       const catSelect = document.getElementById('edit_category');
@@ -2070,14 +1764,14 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
       if (!found) {
         catSelect.value = '__custom__';
         document.getElementById('edit_custom_cat_wrap').style.display = 'block';
-        document.getElementById('edit_custom_category').value = item.category;
+        document.getElementById('edit_custom_category').value = item.category ?? '';
       } else {
         document.getElementById('edit_custom_cat_wrap').style.display = 'none';
       }
 
       // تعبئة الأحجام والأسعار
       const container = document.getElementById('edit_variants_container');
-      container.innerHTML = '';
+      container.replaceChildren();
 
       if (item.variants && item.variants.length > 0) {
         item.variants.forEach(v => {
@@ -2094,7 +1788,7 @@ $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
     // فتح نافذة تأكيد الحذف
     function openDeleteModal(id, name) {
       document.getElementById('delete_id').value = id;
-      document.getElementById('delete_item_name').textContent = '« ' + name + ' »';
+      document.getElementById('delete_item_name').textContent = '« ' + String(name ?? '') + ' »';
       openModal('deleteModal');
     }
 

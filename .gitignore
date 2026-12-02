@@ -6,3 +6,12 @@ desktop.ini
 # Logs and temp
 *.log
 tmp/
+tmp_rl/
+
+# Environment secrets (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# Static publishing build output
+dist-static/

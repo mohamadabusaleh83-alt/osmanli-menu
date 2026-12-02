@@ -1,0 +1,24 @@
+# ====================================================================
+# Surge Static Deployment Exclusions (.surgeignore)
+# Defense-in-depth if Surge is invoked at root; prefer dist-static/ via scripts/build_static.ps1
+# ====================================================================
+
+*.php
+*.sql
+*.md
+*.json
+*.py
+*.sh
+*.bat
+*.ps1
+*.log
+.git*
+.env*
+.htaccess
+.vercel*
+.surge*
+scripts/
+dist-static/
+tmp_rl/
+qrcode.png
+uploads/.gitkeep

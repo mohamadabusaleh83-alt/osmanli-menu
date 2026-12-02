@@ -10,74 +10,141 @@
 
 // رابط تقييم خرائط Google لفرع عصملي - نابلس (ثابت لسهولة التحديث)
 const GOOGLE_MAPS_REVIEW_URL = "https://maps.google.com"; // رابط مؤقت سهل الاستبدال
+const SHARE_COPY_SUCCESS_MSG = "تم نسخ رابط المنيو بنجاح! 🔗 شاركه الآن مع أحبابك";
 
-document.addEventListener("DOMContentLoaded", () => {
-  setupCategoryNav();
-  setupDynamicSizeChips();
-  setupShareMenu();
-  setupFeedbackSystem();
-  setupPhoneLinks();
-});
-
-// ========================================================
-// 1. إدارة الأحجام والأسعار الديناميكية (Dynamic Size Chips)
-// ========================================================
-function setupDynamicSizeChips() {
-  document.addEventListener("click", (e) => {
-    const chip = e.target.closest(".size-choice-chip");
-    if (!chip) return;
-
-    const wrapper = chip.closest(".size-chips-wrapper");
-    if (!wrapper) return;
-
-    // إزالة التحديد عن باقي الأحجام
-    wrapper.querySelectorAll(".size-choice-chip").forEach(c => {
-      c.classList.remove("active");
-      c.setAttribute("aria-pressed", "false");
-    });
-
-    // تفعيل الحجم المختار
-    chip.classList.add("active");
-    chip.setAttribute("aria-pressed", "true");
-
-    // تحديث السعر المعروض بحركة أنيقة
-    const targetId = chip.getAttribute("data-target");
-    const newPrice = chip.getAttribute("data-price");
-    if (targetId && newPrice) {
-      const displayEl = document.getElementById(targetId);
-      if (displayEl) {
-        displayEl.style.transition = "transform 0.15s ease, opacity 0.15s ease";
-        displayEl.style.transform = "scale(1.18)";
-        displayEl.style.opacity = "0.7";
-        setTimeout(() => {
-          displayEl.textContent = newPrice;
-          displayEl.style.transform = "scale(1)";
-          displayEl.style.opacity = "1";
-        }, 120);
-      }
-    }
-  });
+function getApiBaseUrl() {
+  const cfg = (typeof window !== "undefined" && window.OSMANLI_API_CONFIG) ? window.OSMANLI_API_CONFIG : null;
+  if (!cfg || typeof cfg.apiBaseUrl !== "string") {
+    return "";
+  }
+  return cfg.apiBaseUrl.trim().replace(/\/+$/, "");
 }
 
-// ========================================================
-// 2. شريط التنقل السريع بين الأقسام (Sticky Category Nav & ScrollSpy)
-// ========================================================
-function setupCategoryNav() {
-  const navLinks = document.querySelectorAll(".category-nav-link");
-  const sections = document.querySelectorAll(".menu-section");
+function getApiEndpoint(relativePath) {
+  const base = getApiBaseUrl();
+  const cleanPath = String(relativePath || "").replace(/^\/+/, "");
+  return base ? `${base}/${cleanPath}` : cleanPath;
+}
 
-  navLinks.forEach(link => {
-    link.addEventListener("click", (e) => {
+const RATING_HINTS = {
+  1: "بحاجة لتحسين (1 من 5)",
+  2: "مقبول (2 من 5)",
+  3: "جيد (3 من 5)",
+  4: "جيد جداً (4 من 5) ⭐",
+  5: "ممتاز (5 من 5) ⭐"
+};
+
+function applyRatingSelection(rating) {
+  const parsed = Number.isInteger(rating) ? rating : parseInt(rating, 10);
+  const val = (parsed >= 1 && parsed <= 5) ? parsed : 5;
+
+  const starBtns = document.querySelectorAll("#starRatingSelector .star-btn");
+  const ratingInput = document.getElementById("selectedRating");
+  const ratingHint = document.getElementById("ratingTextHint");
+  const positiveFunnel = document.getElementById("positiveFeedbackFunnel");
+  const negativeFunnel = document.getElementById("negativeFeedbackFunnel");
+
+  if (ratingInput) ratingInput.value = val;
+  if (ratingHint) ratingHint.textContent = RATING_HINTS[val] || `${val} من 5`;
+
+  starBtns.forEach(b => {
+    const bVal = parseInt(b.getAttribute("data-rating"), 10);
+    if (bVal <= val) {
+      b.classList.add("active");
+    } else {
+      b.classList.remove("active");
+    }
+  });
+
+  // 4 أو 5 نجوم (تقييم إيجابي) -> مسار خرائط جوجل
+  // 1 أو 2 أو 3 نجوم (تقييم منخفض) -> صندوق الملاحظات الخاص بالإدارة
+  if (val >= 4) {
+    if (positiveFunnel) positiveFunnel.style.display = "block";
+    if (negativeFunnel) negativeFunnel.style.display = "none";
+  } else {
+    if (positiveFunnel) positiveFunnel.style.display = "none";
+    if (negativeFunnel) negativeFunnel.style.display = "block";
+  }
+}
+
+function resetNegativeFeedbackFields() {
+  const commentField = document.getElementById("negativeCustComment");
+  const nameField = document.getElementById("negativeCustName");
+  const statusMsg = document.getElementById("negativeFeedbackStatusMsg");
+
+  if (commentField) commentField.value = "";
+  if (nameField) nameField.value = "";
+  if (statusMsg) {
+    statusMsg.style.display = "none";
+    statusMsg.textContent = "";
+  }
+}
+
+(function initOsmanliMenu() {
+  document.addEventListener("DOMContentLoaded", () => {
+    setupCategoryNav();
+    setupDynamicSizeChips();
+    setupShareMenu();
+    setupFeedbackSystem();
+    setupPhoneLinks();
+    setupLivePublicMenuSync();
+  });
+
+  // ========================================================
+  // 1. إدارة الأحجام والأسعار الديناميكية (Dynamic Size Chips)
+  // ========================================================
+  function setupDynamicSizeChips() {
+    document.addEventListener("click", (e) => {
+      const chip = e.target.closest(".size-choice-chip");
+      if (!chip) return;
+
+      const wrapper = chip.closest(".size-chips-wrapper");
+      if (!wrapper) return;
+
+      wrapper.querySelectorAll(".size-choice-chip").forEach(c => {
+        c.classList.remove("active");
+        c.setAttribute("aria-pressed", "false");
+      });
+
+      chip.classList.add("active");
+      chip.setAttribute("aria-pressed", "true");
+
+      const targetId = chip.getAttribute("data-target");
+      const newPrice = chip.getAttribute("data-price");
+      if (targetId && newPrice) {
+        const displayEl = document.getElementById(targetId);
+        if (displayEl) {
+          displayEl.style.transition = "transform 0.15s ease, opacity 0.15s ease";
+          displayEl.style.transform = "scale(1.18)";
+          displayEl.style.opacity = "0.7";
+          setTimeout(() => {
+            displayEl.textContent = newPrice;
+            displayEl.style.transform = "scale(1)";
+            displayEl.style.opacity = "1";
+          }, 120);
+        }
+      }
+    });
+  }
+
+  // ========================================================
+  // 2. شريط التنقل السريع بين الأقسام (Sticky Category Nav & ScrollSpy)
+  // ========================================================
+  function setupCategoryNav() {
+    document.addEventListener("click", (e) => {
+      const link = e.target.closest(".category-nav-link");
+      if (!link) return;
+
       e.preventDefault();
       const targetId = link.getAttribute("href");
-      const targetSection = document.querySelector(targetId);
+      const targetSection = targetId ? document.querySelector(targetId) : null;
       if (targetSection) {
-        navLinks.forEach(l => l.classList.remove("active"));
+        document.querySelectorAll(".category-nav-link").forEach(l => l.classList.remove("active"));
         link.classList.add("active");
-        
+
         const headerOffset = 130;
         const elementPosition = targetSection.getBoundingClientRect().top;
-        const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
+        const offsetPosition = elementPosition + window.scrollY - headerOffset;
 
         window.scrollTo({
           top: offsetPosition,
@@ -85,193 +152,369 @@ function setupCategoryNav() {
         });
       }
     });
-  });
 
-  window.addEventListener("scroll", () => {
-    let current = "";
-    const scrollY = window.pageYOffset;
+    window.addEventListener("scroll", () => {
+      const sections = document.querySelectorAll(".menu-section");
+      const navLinks = document.querySelectorAll(".category-nav-link");
+      let current = "";
+      const currentScrollY = window.scrollY;
 
-    sections.forEach(section => {
-      const sectionTop = section.offsetTop - 160;
-      const sectionHeight = section.offsetHeight;
-      if (scrollY >= sectionTop && scrollY < sectionTop + sectionHeight) {
-        current = section.getAttribute("id");
-      }
-    });
-
-    if (current) {
-      navLinks.forEach(link => {
-        link.classList.remove("active");
-        if (link.getAttribute("href") === `#${current}`) {
-          link.classList.add("active");
+      sections.forEach(section => {
+        const sectionTop = section.offsetTop - 160;
+        const sectionHeight = section.offsetHeight;
+        if (currentScrollY >= sectionTop && currentScrollY < sectionTop + sectionHeight) {
+          current = section.getAttribute("id");
         }
       });
-    }
-  }, { passive: true });
-}
 
-// ========================================================
-// 3. زر مشاركة المنيو السريع (Quick Share Menu Button)
-// ========================================================
-function setupShareMenu() {
-  const shareBtn = document.getElementById("btnShareMenu");
-  if (!shareBtn) return;
+      if (current) {
+        navLinks.forEach(link => {
+          link.classList.remove("active");
+          if (link.getAttribute("href") === `#${current}`) {
+            link.classList.add("active");
+          }
+        });
+      }
+    }, { passive: true });
+  }
 
-  shareBtn.addEventListener("click", async () => {
-    const shareUrl = window.location.href.split("#")[0];
-    const shareData = {
-      title: "عصملي - OSMANLI (ABU SEIR 1854)",
-      text: "تصفح منيو حلويات عصملي الفاخرة (الكنافة والحلويات الشامية والتراثية) واختر ما يناسبك:",
-      url: shareUrl
-    };
+  // ========================================================
+  // 3. زر مشاركة المنيو السريع (Quick Share Menu Button)
+  // ========================================================
+  function setupShareMenu() {
+    const shareBtn = document.getElementById("btnShareMenu");
+    if (!shareBtn) return;
 
-    // تجربة مشاركة الهاتف الأصلية (Native Web Share API)
-    if (navigator.share) {
-      try {
-        await navigator.share(shareData);
-        return;
-      } catch (err) {
-        // إذا قام المستخدم بالإلغاء لا نفعل شيئاً
-        if (err.name === "AbortError") {
+    shareBtn.addEventListener("click", async () => {
+      const shareUrl = window.location.href.split("#")[0];
+      const shareData = {
+        title: "عصملي - OSMANLI (ABU SEIR 1854)",
+        text: "تصفح منيو حلويات عصملي الفاخرة (الكنافة والحلويات الشامية والتراثية) واختر ما يناسبك:",
+        url: shareUrl
+      };
+
+      if (navigator.share) {
+        try {
+          await navigator.share(shareData);
           return;
+        } catch (err) {
+          if (err.name === "AbortError") {
+            return;
+          }
         }
       }
+
+      copyShareLinkToClipboard(shareUrl);
+    });
+  }
+
+  function copyShareLinkToClipboard(url) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url)
+        .then(() => {
+          showToast(SHARE_COPY_SUCCESS_MSG, "success");
+        })
+        .catch(() => {
+          fallbackCopyExec(url);
+        });
+    } else {
+      fallbackCopyExec(url);
     }
-
-    // البديل الاحتياطي: النسخ إلى الحافظة تلقائياً (Clipboard Copy Fallback)
-    copyShareLinkToClipboard(shareUrl);
-  });
-}
-
-function copyShareLinkToClipboard(url) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(url)
-      .then(() => {
-        showToast("تم نسخ رابط المنيو بنجاح! 🔗 شاركه الآن مع أحبابك", "success");
-      })
-      .catch(() => {
-        fallbackCopyExec(url);
-      });
-  } else {
-    fallbackCopyExec(url);
   }
-}
 
-function fallbackCopyExec(url) {
-  const dummy = document.createElement("input");
-  dummy.value = url;
-  dummy.style.position = "fixed";
-  dummy.style.left = "-9999px";
-  dummy.style.opacity = "0";
-  document.body.appendChild(dummy);
-  dummy.select();
-  try {
-    document.execCommand("copy");
-    showToast("تم نسخ رابط المنيو بنجاح! 🔗 شاركه الآن مع أحبابك", "success");
-  } catch (e) {
-    showToast("رابط المنيو: " + url, "info");
-  }
-  document.body.removeChild(dummy);
-}
-
-// ========================================================
-// 3.5 فحص وإصلاح روابط الاتصال المباشر (Phone Call Links)
-// ========================================================
-function setupPhoneLinks() {
-  const phoneLinks = document.querySelectorAll('a[href^="tel:"]');
-  phoneLinks.forEach(link => {
-    // التأكد من ضبط الرابط بصيغة tel:0598001608 مباشرة
-    const href = link.getAttribute("href");
-    if (!href || href === "tel:" || href.includes("invalid")) {
-      link.setAttribute("href", "tel:0598001608");
+  function fallbackCopyExec(url) {
+    const dummy = document.createElement("input");
+    dummy.value = url;
+    dummy.style.position = "fixed";
+    dummy.style.left = "-9999px";
+    dummy.style.opacity = "0";
+    document.body.appendChild(dummy);
+    dummy.select();
+    try {
+      document.execCommand("copy");
+      showToast(SHARE_COPY_SUCCESS_MSG, "success");
+    } catch (e) {
+      showToast("رابط المنيو: " + url, "info");
     }
-  });
-}
-
-// ========================================================
-// 4. نظام توجيه التقييمات الذكي (Review Funneling System)
-// ========================================================
-function setupFeedbackSystem() {
-  const starBtns = document.querySelectorAll("#starRatingSelector .star-btn");
-  const ratingInput = document.getElementById("selectedRating");
-  const ratingHint = document.getElementById("ratingTextHint");
-  const positiveFunnel = document.getElementById("positiveFeedbackFunnel");
-  const negativeFunnel = document.getElementById("negativeFeedbackFunnel");
-  const googleReviewLink = document.getElementById("btnGoogleReviewLink");
-
-  // تعيين رابط خرائط جوجل من المتغير الثابت
-  if (googleReviewLink) {
-    googleReviewLink.href = GOOGLE_MAPS_REVIEW_URL;
+    document.body.removeChild(dummy);
   }
 
-  const hintMap = {
-    1: "بحاجة لتحسين (1 من 5)",
-    2: "مقبول (2 من 5)",
-    3: "جيد (3 من 5)",
-    4: "جيد جداً (4 من 5) ⭐",
-    5: "ممتاز (5 من 5) ⭐"
-  };
-
-  function updateFunnelState(val) {
-    if (ratingInput) ratingInput.value = val;
-    if (ratingHint) ratingHint.textContent = hintMap[val] || `${val} من 5`;
-
-    starBtns.forEach(b => {
-      const bVal = parseInt(b.getAttribute("data-rating"), 10);
-      if (bVal <= val) {
-        b.classList.add("active");
-      } else {
-        b.classList.remove("active");
+  // ========================================================
+  // 3.5 فحص وإصلاح روابط الاتصال المباشر (Phone Call Links)
+  // ========================================================
+  function setupPhoneLinks() {
+    const phoneLinks = document.querySelectorAll('a[href^="tel:"]');
+    phoneLinks.forEach(link => {
+      const href = link.getAttribute("href");
+      if (!href || href === "tel:" || href.includes("invalid")) {
+        link.setAttribute("href", "tel:0598001608");
       }
     });
+  }
 
-    // الشرط المنطقي للتوجيه الذكي:
-    // 4 أو 5 نجوم (تقييم إيجابي) -> إظهار مسار خرائط جوجل وزر التقييم المباشر
-    // 1 أو 2 أو 3 نجوم (تقييم منخفض) -> إظهار صندوق الملاحظات الخاص بالإدارة
-    if (val >= 4) {
-      if (positiveFunnel) positiveFunnel.style.display = "block";
-      if (negativeFunnel) negativeFunnel.style.display = "none";
-    } else {
-      if (positiveFunnel) positiveFunnel.style.display = "none";
-      if (negativeFunnel) negativeFunnel.style.display = "block";
+  // ========================================================
+  // 4. تهيئة نظام توجيه التقييمات الذكي (Review Funneling System)
+  // ========================================================
+  function setupFeedbackSystem() {
+    const starBtns = document.querySelectorAll("#starRatingSelector .star-btn");
+    const googleReviewLink = document.getElementById("btnGoogleReviewLink");
+
+    if (googleReviewLink) {
+      googleReviewLink.href = GOOGLE_MAPS_REVIEW_URL;
+    }
+
+    starBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const val = parseInt(btn.getAttribute("data-rating"), 10);
+        applyRatingSelection(val);
+      });
+    });
+
+    applyRatingSelection(5);
+  }
+
+  // ========================================================
+  // 4.5 مزامنة المنيو الحي من خادم PHP/MySQL عند ضبط apiBaseUrl
+  // ========================================================
+  async function setupLivePublicMenuSync() {
+    if (!getApiBaseUrl()) return;
+    const mainContainer = document.querySelector(".menu-main-content > .container");
+    if (!mainContainer) return;
+
+    try {
+      const res = await fetch(getApiEndpoint("menu_api.php"), {
+        method: "GET",
+        cache: "no-store"
+      });
+      const contentType = (res.headers.get("content-type") || "").toLowerCase();
+      if (!res.ok || !contentType.includes("application/json")) return;
+
+      const data = await res.json().catch(() => null);
+      if (!data || data.success !== true || !Array.isArray(data.items) || data.items.length === 0) {
+        return;
+      }
+
+      renderPublicMenuFromApi(data, mainContainer);
+    } catch (e) {
+      // في حال تعذر الوصول للخادم مؤقتاً، تبقى النسخة الثابتة ظاهرة دون انقطاع
     }
   }
 
-  starBtns.forEach(btn => {
-    btn.addEventListener("click", () => {
-      const val = parseInt(btn.getAttribute("data-rating"), 10);
-      updateFunnelState(val);
-    });
-  });
+  function createEl(tag, className, textContent) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (textContent !== undefined && textContent !== null) el.textContent = textContent;
+    return el;
+  }
 
-  // تعيين الحالة المبدئية 5 نجوم
-  updateFunnelState(5);
-}
+  function formatApiPrice(val) {
+    const num = Number(val);
+    return Number.isFinite(num) ? String(Math.round(num)) : "0";
+  }
+
+  function buildAddonsCardElement(addons) {
+    const card = createEl("div", "addons-card");
+    card.id = "addons-section";
+
+    const titleWrap = createEl("div", "addons-title");
+    const icon = createEl("i", "fa-solid fa-ice-cream gold-icon");
+    icon.style.fontSize = "1.4rem";
+    const h3 = createEl("h3", null, "إضافات الكنافة والحلويات (اختيارية)");
+    titleWrap.append(icon, h3);
+
+    const content = createEl("div", "addons-content");
+    const intro = createEl("p", null, "أضف لمستك الخاصة لمذاق الكنافة الأصيل مع إضافاتنا الطازجة والفاخرة:");
+    const grid = createEl("div", "addons-grid");
+
+    addons.forEach(addon => {
+      const chip = createEl("div", "addon-chip");
+      const nameSpan = createEl("span", "addon-name");
+      nameSpan.append(createEl("i", "fa-solid fa-plus gold-icon"), " " + String(addon.name || ""));
+      const priceSpan = createEl("span", "addon-price", formatApiPrice(addon.price) + " ₪");
+      chip.append(nameSpan, priceSpan);
+      grid.appendChild(chip);
+    });
+
+    content.append(intro, grid);
+    card.append(titleWrap, content);
+    return card;
+  }
+
+  function buildMenuCardElement(item, categoryName, catIcon) {
+    const article = createEl("article", "menu-card");
+
+    const mediaWrap = createEl("div", "card-media-wrapper");
+    const img = createEl("img", "card-img");
+    img.src = String(item.image_url || "images/knafeh_charcoal.jpg");
+    img.alt = String(item.name || "");
+    img.loading = "lazy";
+    img.addEventListener("error", () => {
+      img.src = "images/knafeh_charcoal.jpg";
+    }, { once: true });
+    const badge = createEl("span", "card-badge");
+    badge.append(createEl("i", "fa-solid " + catIcon), " " + categoryName);
+    mediaWrap.append(img, badge);
+
+    const body = createEl("div", "card-body");
+    const title = createEl("h3", "card-title", String(item.name || ""));
+    const descText = (item.description && String(item.description).trim() !== "")
+      ? String(item.description)
+      : "محضر طازجاً على الأصول التراثية بالسمن البلدي والقطر المعطر.";
+    const desc = createEl("p", "card-desc", descText);
+    body.append(title, desc);
+
+    const variants = Array.isArray(item.variants) ? item.variants : [];
+    if (variants.length > 1) {
+      const dynWrap = createEl("div", "dynamic-card-pricing");
+      dynWrap.setAttribute("data-item-id", String(item.id));
+
+      const topRow = createEl("div", "pricing-top-row");
+      const label = createEl("span", "pricing-label");
+      label.append(createEl("i", "fa-solid fa-tags"), " السعر:");
+
+      const priceDisplay = createEl("div", "selected-price-display");
+      priceDisplay.title = "السعر الحالي للحجم المحدد";
+      const priceVal = createEl("span", "price-val", formatApiPrice(variants[0].price));
+      priceVal.id = "price-display-" + item.id;
+      const priceCurr = createEl("span", "price-curr", "₪");
+      priceDisplay.append(priceVal, " ", priceCurr);
+      topRow.append(label, priceDisplay);
+
+      const chipsWrap = createEl("div", "size-chips-wrapper");
+      chipsWrap.setAttribute("role", "radiogroup");
+      chipsWrap.setAttribute("aria-label", "أحجام " + String(item.name || ""));
+
+      variants.forEach((v, idx) => {
+        const formatted = formatApiPrice(v.price);
+        const btn = createEl("button", "size-choice-chip" + (idx === 0 ? " active" : ""));
+        btn.type = "button";
+        btn.setAttribute("data-price", formatted);
+        btn.setAttribute("data-target", "price-display-" + item.id);
+        btn.title = String(v.size_name || "") + ": " + formatted + " ₪";
+        btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
+        btn.append(
+          createEl("span", "chip-size-title", String(v.size_name || "")),
+          createEl("span", "chip-size-cost", formatted + " ₪")
+        );
+        chipsWrap.appendChild(btn);
+      });
+
+      dynWrap.append(topRow, chipsWrap);
+      body.appendChild(dynWrap);
+    } else {
+      const singleSize = variants.length === 1 ? String(variants[0].size_name || "سعر موحد") : "شخصي / طلب";
+      const singlePrice = variants.length === 1 ? variants[0].price : item.price;
+
+      const pricingCont = createEl("div", "pricing-container");
+      const label = createEl("span", "pricing-label");
+      label.append(createEl("i", "fa-solid fa-tag"), " السعر:");
+      const grid = createEl("div", "pricing-grid");
+      const pill = createEl("div", "price-pill");
+      pill.append(
+        createEl("span", "size", singleSize),
+        createEl("span", "price", formatApiPrice(singlePrice) + " ₪")
+      );
+      grid.appendChild(pill);
+      pricingCont.append(label, grid);
+      body.appendChild(pricingCont);
+    }
+
+    article.append(mediaWrap, body);
+    return article;
+  }
+
+  function renderPublicMenuFromApi(data, mainContainer) {
+    const grouped = new Map();
+    data.items.forEach(item => {
+      const cat = String(item.category || "");
+      if (!grouped.has(cat)) grouped.set(cat, []);
+      grouped.get(cat).push(item);
+    });
+
+    const orderedCategories = [];
+    if (Array.isArray(data.categories_order)) {
+      data.categories_order.forEach(cat => {
+        if (grouped.has(cat)) orderedCategories.push(cat);
+      });
+    }
+    grouped.forEach((_, cat) => {
+      if (!orderedCategories.includes(cat)) orderedCategories.push(cat);
+    });
+
+    const iconMap = data.category_icons || {};
+    const subtitleMap = data.category_subtitles || {};
+    const navList = document.querySelector("#sticky-categories-nav .categories-list");
+    if (navList) {
+      const navFragment = document.createDocumentFragment();
+      orderedCategories.forEach((cat, idx) => {
+        const firstItem = grouped.get(cat)[0];
+        const secId = firstItem && firstItem.section_id ? String(firstItem.section_id) : ("cat-dyn-" + idx);
+        const icon = iconMap[cat] || "fa-utensils";
+        const li = document.createElement("li");
+        const a = createEl("a", "category-nav-link" + (idx === 0 ? " active" : ""));
+        a.href = "#" + secId;
+        a.append(createEl("i", "fa-solid " + icon), " " + cat);
+        li.appendChild(a);
+        navFragment.appendChild(li);
+      });
+      navList.replaceChildren(navFragment);
+    }
+
+    const sectionsFragment = document.createDocumentFragment();
+    const addons = Array.isArray(data.addons) ? data.addons : [];
+    let addonsRendered = false;
+
+    orderedCategories.forEach((cat, idx) => {
+      const items = grouped.get(cat);
+      const secId = items[0] && items[0].section_id ? String(items[0].section_id) : ("cat-dyn-" + idx);
+      const icon = iconMap[cat] || "fa-utensils";
+
+      const section = createEl("section", "menu-section");
+      section.id = secId;
+
+      const secHeader = createEl("div", "section-header");
+      const titleWrap = createEl("div", "section-title-wrap");
+      titleWrap.appendChild(createEl("i", "fa-solid " + icon + " section-icon"));
+      const textWrap = document.createElement("div");
+      textWrap.append(
+        createEl("h2", "section-title", cat),
+        createEl("span", "section-subtitle", subtitleMap[cat] || "تشكيلة عصملي أبو سير 1854 الفاخرة")
+      );
+      titleWrap.appendChild(textWrap);
+      secHeader.append(titleWrap, createEl("span", "section-counter", items.length + " صنفاً"));
+      section.appendChild(secHeader);
+
+      const grid = createEl("div", "menu-grid");
+      items.forEach(item => {
+        grid.appendChild(buildMenuCardElement(item, cat, icon));
+      });
+      section.appendChild(grid);
+
+      if (cat.includes("كنافة") && addons.length > 0) {
+        addonsRendered = true;
+        section.appendChild(buildAddonsCardElement(addons));
+      }
+
+      sectionsFragment.appendChild(section);
+    });
+
+    if (!addonsRendered && addons.length > 0) {
+      const addonsWrap = buildAddonsCardElement(addons);
+      addonsWrap.style.marginTop = "2rem";
+      sectionsFragment.appendChild(addonsWrap);
+    }
+
+    mainContainer.replaceChildren(sectionsFragment);
+  }
+})();
 
 function openFeedbackModal() {
   const modal = document.getElementById("feedbackModalOverlay");
   if (modal) {
     modal.style.display = "flex";
     document.body.style.overflow = "hidden";
-
-    // إعادة التهيئة للحالة الافتراضية: 5 نجوم مع المسار الإيجابي
-    const starBtns = document.querySelectorAll("#starRatingSelector .star-btn");
-    const ratingInput = document.getElementById("selectedRating");
-    const ratingHint = document.getElementById("ratingTextHint");
-    const positiveFunnel = document.getElementById("positiveFeedbackFunnel");
-    const negativeFunnel = document.getElementById("negativeFeedbackFunnel");
-    const commentField = document.getElementById("negativeCustComment");
-    const nameField = document.getElementById("negativeCustName");
-    const statusMsg = document.getElementById("negativeFeedbackStatusMsg");
-
-    if (ratingInput) ratingInput.value = 5;
-    if (ratingHint) ratingHint.textContent = "ممتاز (5 من 5) ⭐";
-    starBtns.forEach(b => b.classList.add("active"));
-    if (positiveFunnel) positiveFunnel.style.display = "block";
-    if (negativeFunnel) negativeFunnel.style.display = "none";
-    if (commentField) commentField.value = "";
-    if (nameField) nameField.value = "";
-    if (statusMsg) statusMsg.style.display = "none";
+    applyRatingSelection(5);
+    resetNegativeFeedbackFields();
   }
 }
 
@@ -285,25 +528,43 @@ function closeFeedbackModal() {
 
 function handleGoogleReviewClick() {
   const ratingInput = document.getElementById("selectedRating");
-  const rating = ratingInput ? parseInt(ratingInput.value, 10) : 5;
+  const parsedRating = ratingInput ? parseInt(ratingInput.value, 10) : 5;
+  const rating = (parsedRating >= 4 && parsedRating <= 5) ? parsedRating : 5;
 
-  // تسجيل التقييم الإيجابي في الخلفية للإدارة
-  try {
-    fetch("feedback.php", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        rating: rating,
-        comment: "تقييم إيجابي ممتاز (تم التوجيه لخرائط جوجل)",
-        customer_name: "زبون عصملي"
-      })
-    }).catch(() => {});
-  } catch (e) {}
+  // تسجيل إحصائي اختياري عند توفر خادم PHP فقط، دون التأثير على فتح خرائط جوجل أو ادعاء الحفظ عند تعطله
+  fetch(getApiEndpoint("feedback.php"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    },
+    body: JSON.stringify({
+      rating: rating,
+      comment: "تقييم إيجابي ممتاز (تم التوجيه لخرائط جوجل)",
+      customer_name: "زبون عصملي"
+    })
+  })
+    .then(async (res) => {
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (!res.ok || !ct.includes("application/json")) return;
+      await res.json().catch(() => null);
+    })
+    .catch(() => {});
 
-  showToast("سعداء جداً بتجربتك! شكراً لدعمك عصملي على Google ⭐", "success");
+  showToast("سعداء جداً بتجربتك! نشكرك على دعم عصملي عبر خرائط Google ⭐", "success");
   setTimeout(() => {
     closeFeedbackModal();
   }, 1000);
+}
+
+function showNegativeFeedbackError(inlineMsg, toastText) {
+  const statusMsg = document.getElementById("negativeFeedbackStatusMsg");
+  if (statusMsg) {
+    statusMsg.style.display = "block";
+    statusMsg.className = "feedback-status-msg error";
+    statusMsg.textContent = inlineMsg;
+  }
+  showToast(toastText || inlineMsg, "error");
 }
 
 async function submitNegativeFeedbackForm(event) {
@@ -318,14 +579,37 @@ async function submitNegativeFeedbackForm(event) {
   const comment = commentEl ? commentEl.value.trim() : "";
   const customerName = nameEl ? nameEl.value.trim() : "";
 
-  if (!comment) {
-    if (statusMsg) {
-      statusMsg.style.display = "block";
-      statusMsg.className = "feedback-status-msg error";
-      statusMsg.textContent = "يرجى كتابة ملاحظتك لمساعدتنا على تحسين الخدمة فوراً.";
-    } else {
-      alert("يرجى كتابة ملاحظتك لمساعدتنا على تحسين الخدمة.");
-    }
+  if (statusMsg) {
+    statusMsg.style.display = "none";
+    statusMsg.textContent = "";
+  }
+
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    showNegativeFeedbackError("يرجى اختيار تقييم صحيح من 1 إلى 5 نجوم.", "يرجى اختيار تقييم صحيح.");
+    return;
+  }
+
+  if (!comment || comment.length < 3) {
+    showNegativeFeedbackError(
+      "يرجى كتابة ملاحظتك بوضوح (3 أحرف على الأقل) لمساعدتنا على تحسين الخدمة فوراً.",
+      "يرجى كتابة ملاحظة واضحة."
+    );
+    return;
+  }
+
+  if (comment.length > 1000) {
+    showNegativeFeedbackError(
+      "نص الملاحظة طويل جداً (الحد الأقصى 1000 حرف).",
+      "الملاحظة تجاوزت الحد المسموح."
+    );
+    return;
+  }
+
+  if (customerName.length > 100) {
+    showNegativeFeedbackError(
+      "الاسم طويل جداً (الحد الأقصى 100 حرف).",
+      "الاسم طويل جداً."
+    );
     return;
   }
 
@@ -335,34 +619,56 @@ async function submitNegativeFeedbackForm(event) {
   }
 
   try {
-    const res = await fetch("feedback.php", {
+    const res = await fetch(getApiEndpoint("feedback.php"), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "XMLHttpRequest"
+      },
       body: JSON.stringify({
         rating: rating,
         comment: comment,
         customer_name: customerName || "زبون عصملي"
       })
     });
-    const data = await res.json();
-    if (data.success) {
+
+    const contentType = (res.headers.get("content-type") || "").toLowerCase();
+    if (!contentType.includes("application/json")) {
+      const rawText = await res.text().catch(() => "");
+      const isStaticPhpFallback = rawText.trim().startsWith("<?php") || res.status === 404 || res.status === 405;
+      const unavailableMsg = isStaticPhpFallback
+        ? "عذراً، إرسال الملاحظات مباشرة غير مدعوم على الاستضافة الثابتة حالياً ولم يتم حفظ ملاحظتك. يمكنك التواصل معنا مباشرة عبر واتساب (+970598001608) أو الاتصال على 0598001608."
+        : "تعذر تأكيد استلام الملاحظة بسبب استجابة غير صالحة من الخادم. لم يتم حفظ الملاحظة.";
+      showNegativeFeedbackError(unavailableMsg, "تعذر إرسال الملاحظة: الخدمة غير متاحة حالياً.");
+      return;
+    }
+
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (parseErr) {
+      showNegativeFeedbackError(
+        "تعذر قراءة استجابة الخادم، ولم يتم تأكيد حفظ الملاحظة. يرجى المحاولة لاحقاً.",
+        "استجابة غير صالحة من الخادم."
+      );
+      return;
+    }
+
+    if (res.ok && data && data.success === true && Number(data.feedback_id) > 0) {
       closeFeedbackModal();
-      showToast("شكراً لملاحظتك، تم إرسالها مباشرة للإدارة لمتابعتها 🤝", "success");
-      if (commentEl) commentEl.value = "";
-      if (nameEl) nameEl.value = "";
+      showToast("شكراً لملاحظتك، تم إرسالها وحفظها مباشرة للإدارة لمتابعتها 🤝", "success");
+      resetNegativeFeedbackFields();
     } else {
-      if (statusMsg) {
-        statusMsg.style.display = "block";
-        statusMsg.className = "feedback-status-msg error";
-        statusMsg.textContent = data.error || "حدث خطأ أثناء حفظ الملاحظة.";
-      }
+      showNegativeFeedbackError(
+        (data && data.error) ? data.error : "تعذر حفظ الملاحظة في الخادم. يرجى المحاولة مرة أخرى.",
+        (data && data.error) ? data.error : "فشل حفظ الملاحظة."
+      );
     }
   } catch (err) {
-    // في حال الاستضافة الساكنة أو انقطاع الاتصال المؤقت
-    closeFeedbackModal();
-    showToast("شكراً لملاحظتك، تم إرسالها مباشرة للإدارة لمتابعتها 🤝", "success");
-    if (commentEl) commentEl.value = "";
-    if (nameEl) nameEl.value = "";
+    showNegativeFeedbackError(
+      "تعذر الاتصال بالخادم حالياً، ولم يتم حفظ ملاحظتك. يرجى المحاولة مجدداً أو مراسلتنا عبر واتساب (+970598001608).",
+      "تعذر الاتصال بالخادم، لم يتم إرسال الملاحظة."
+    );
   } finally {
     if (submitBtn) {
       submitBtn.disabled = false;
@@ -381,39 +687,41 @@ window.closeFeedbackModal = closeFeedbackModal;
 // ========================================================
 // 5. التنبيه العائم السريع (Toast Notification Utility)
 // ========================================================
-let toastTimer = null;
-function showToast(msg, type = "success") {
-  const toast = document.getElementById("toastNotification");
-  const toastMsg = document.getElementById("toastMsg");
-  const toastIcon = document.getElementById("toastIcon");
+const showToast = (function () {
+  let toastTimer = null;
+  const TOAST_ICONS = {
+    info: "fa-solid fa-circle-info",
+    error: "fa-solid fa-circle-exclamation",
+    success: "fa-solid fa-circle-check"
+  };
 
-  if (!toast || !toastMsg) {
-    alert(msg);
-    return;
-  }
+  return function showToast(msg, type = "success") {
+    const toast = document.getElementById("toastNotification");
+    const toastMsg = document.getElementById("toastMsg");
+    const toastIcon = document.getElementById("toastIcon");
 
-  toastMsg.textContent = msg;
-
-  if (toastIcon) {
-    if (type === "info") {
-      toastIcon.className = "fa-solid fa-circle-info";
-    } else if (type === "error") {
-      toastIcon.className = "fa-solid fa-circle-exclamation";
-    } else {
-      toastIcon.className = "fa-solid fa-circle-check";
+    if (!toast || !toastMsg) {
+      alert(msg);
+      return;
     }
-  }
 
-  toast.style.display = "flex";
-  toast.classList.remove("fade-out");
-  toast.classList.add("show");
+    toastMsg.textContent = msg;
 
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.classList.remove("show");
-    toast.classList.add("fade-out");
-    setTimeout(() => {
-      toast.style.display = "none";
-    }, 300);
-  }, 3500);
-}
+    if (toastIcon) {
+      toastIcon.className = TOAST_ICONS[type] || TOAST_ICONS.success;
+    }
+
+    toast.style.display = "flex";
+    toast.classList.remove("fade-out");
+    toast.classList.add("show");
+
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.classList.remove("show");
+      toast.classList.add("fade-out");
+      setTimeout(() => {
+        toast.style.display = "none";
+      }, 300);
+    }, 3500);
+  };
+})();

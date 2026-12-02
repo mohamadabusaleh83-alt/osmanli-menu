@@ -4,14 +4,20 @@
  * Osmanli Menu Project (1854) - Admin Authentication Page
  */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/security_helpers.php';
 
-// إذا كان المستخدم مسجلاً بالفعل كأدمن، يتم تحويله مباشرة للوحة التحكم
+initSecureSession();
+
+// إذا كان المستخدم مسجلاً بالفعل كأدمن ولم تنته جلسته، يتم تحويله مباشرة للوحة التحكم
 if (isset($_SESSION['user_id']) && !empty($_SESSION['role']) && $_SESSION['role'] === 'admin') {
-    header("Location: admin_menu.php");
-    exit;
+    if (isSessionExpired()) {
+        destroyAdminSession();
+        initSecureSession();
+    } else {
+        touchSessionActivity();
+        header("Location: admin_menu.php");
+        exit;
+    }
 }
 
 require_once __DIR__ . '/db.php';
@@ -23,53 +29,78 @@ $info = '';
 if (isset($_GET['msg'])) {
     if ($_GET['msg'] === 'auth_required') {
         $error = 'يرجى تسجيل الدخول أولاً بصلاحية مسؤول للوصول إلى لوحة التحكم.';
+    } elseif ($_GET['msg'] === 'session_expired') {
+        $error = 'انتهت صلاحية الجلسة بسبب عدم النشاط أو انتهاء الوقت. يرجى تسجيل الدخول مجدداً.';
     } elseif ($_GET['msg'] === 'logged_out') {
         $info = 'تم تسجيل الخروج بنجاح. أهلاً بك مجدداً!';
     }
 }
 
-// معالجة إرسال النموذج (POST)
+// معالجة إرسال النموذج (POST) مع حماية محاولات الدخول المتكررة
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $login_input = trim($_POST['username'] ?? '');
-    $password = $_POST['password'] ?? '';
+    $clientKey = getLoginClientKey();
+    $throttle = checkLoginThrottle($clientKey);
 
-    if (empty($login_input) || empty($password)) {
-        $error = 'يرجى إدخال اسم المستخدم وكلمة المرور.';
+    if ($throttle['blocked']) {
+        http_response_code(429);
+        $waitSec = max(1, (int)$throttle['retry_after']);
+        $error = "تم تجاوز الحد المسموح لمحاولات تسجيل الدخول الفاشلة. يرجى الانتظار {$waitSec} ثانية ثم المحاولة مجدداً.";
     } else {
-        try {
-            $pdo = getDBConnection();
-            
-            // البحث عن المستخدم بواسطة اسم المستخدم أو البريد الإلكتروني
-            $stmt = $pdo->prepare("SELECT id, username, email, password_hash, role FROM users WHERE (username = :u1 OR email = :u2) LIMIT 1");
-            $stmt->execute([':u1' => $login_input, ':u2' => $login_input]);
-            $user = $stmt->fetch();
+        $login_input = trim($_POST['username'] ?? '');
+        $password = $_POST['password'] ?? '';
 
-            if ($user && password_verify($password, $user['password_hash'])) {
-                if ($user['role'] === 'admin') {
-                    // تجديد معرّف الجلسة لمنع هجمات Session Fixation
-                    session_regenerate_id(true);
+        if (empty($login_input) || empty($password)) {
+            $error = 'يرجى إدخال اسم المستخدم وكلمة المرور.';
+        } else {
+            try {
+                $pdo = getDBConnection();
 
-                    // تخزين بيانات الجلسة كما هو مطلوب
-                    $_SESSION['user_id'] = $user['id'];
-                    $_SESSION['username'] = $user['username'];
-                    $_SESSION['email'] = $user['email'];
-                    $_SESSION['role'] = $user['role'];
-                    $_SESSION['logged_in_time'] = time();
+                // البحث عن المستخدم بواسطة اسم المستخدم أو البريد الإلكتروني
+                $stmt = $pdo->prepare("SELECT id, username, email, password_hash, role FROM users WHERE (username = :u1 OR email = :u2) LIMIT 1");
+                $stmt->execute([':u1' => $login_input, ':u2' => $login_input]);
+                $user = $stmt->fetch();
 
-                    // التوجيه إلى الصفحة المطلوبة سابقاً أو لوحة التحكم
-                    $redirect = $_SESSION['redirect_after_login'] ?? 'admin_menu.php';
-                    unset($_SESSION['redirect_after_login']);
-                    
-                    header("Location: " . $redirect);
-                    exit;
+                if ($user && password_verify($password, $user['password_hash'])) {
+                    if ($user['role'] === 'admin') {
+                        clearLoginThrottle($clientKey);
+
+                        // تجديد معرّف الجلسة وتوليد رمز CSRF جديد لمنع Session Fixation
+                        session_regenerate_id(true);
+
+                        $now = time();
+                        $_SESSION['user_id'] = $user['id'];
+                        $_SESSION['username'] = $user['username'];
+                        $_SESSION['email'] = $user['email'];
+                        $_SESSION['role'] = $user['role'];
+                        $_SESSION['logged_in_time'] = $now;
+                        $_SESSION['last_activity'] = $now;
+                        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
+                        // التوجيه الآمن إلى الصفحة المطلوبة سابقاً أو لوحة التحكم
+                        $redirect = getSafeRedirectTarget($_SESSION['redirect_after_login'] ?? null, 'admin_menu.php');
+                        unset($_SESSION['redirect_after_login']);
+
+                        header("Location: " . $redirect);
+                        exit;
+                    } else {
+                        $res = recordFailedLogin($clientKey);
+                        $error = $res['blocked']
+                            ? "تم تجاوز الحد المسموح لمحاولات تسجيل الدخول الفاشلة. يرجى الانتظار {$res['retry_after']} ثانية ثم المحاولة مجدداً."
+                            : 'الحساب لا يمتلك صلاحيات المشرفين (Admin).';
+                    }
                 } else {
-                    $error = 'الحساب لا يمتلك صلاحيات المشرفين (Admin).';
+                    $res = recordFailedLogin($clientKey);
+                    if ($res['blocked']) {
+                        http_response_code(429);
+                        $error = "تم تجاوز الحد المسموح لمحاولات تسجيل الدخول الفاشلة. يرجى الانتظار {$res['retry_after']} ثانية ثم المحاولة مجدداً.";
+                    } else {
+                        $error = 'اسم المستخدم أو كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.';
+                    }
                 }
-            } else {
-                $error = 'اسم المستخدم أو كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.';
+            } catch (Exception $e) {
+                error_log('Osmanli login error: ' . $e->getMessage());
+                $error = 'حدث خطأ مؤقت أثناء تسجيل الدخول. يرجى المحاولة مرة أخرى.';
             }
-        } catch (Exception $e) {
-            $error = 'خطأ في الاتصال بقاعدة البيانات: ' . $e->getMessage();
         }
     }
 }

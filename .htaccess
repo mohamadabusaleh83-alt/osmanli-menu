@@ -1,0 +1,33 @@
+# ====================================================================
+# Apache / LiteSpeed Hardening Rules for PHP Hosting (.htaccess)
+# ====================================================================
+
+Options -Indexes
+
+# Block direct HTTP access to environment files, schemas, docs, and internal PHP modules
+<FilesMatch "^(\.env.*|\.git.*|\.htaccess|\.surgeignore|\.vercelignore|README\.md|DEPLOYMENT_PREP\.md|INFINITYFREE_DEPLOYMENT_GUIDE\.md|schema\.sql|initial_items\.json|variants_from_html\.json)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<FilesMatch "^(config\.php|db\.php|db_connect\.php|env_loader\.php|security_helpers\.php|auth_check\.php|admin_service\.php|setup\.php|migrate\.php)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Security response headers
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
