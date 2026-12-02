@@ -9,6 +9,7 @@ header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
 require_once __DIR__ . '/security_helpers.php';
+sendSecurityHeaders();
 require_once __DIR__ . '/db.php';
 
 // التحقق من Origin (نفس النطاق أو أصل مصرح به صراحة في CORS_ALLOWED_ORIGINS دون wildcard *)

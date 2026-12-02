@@ -21,6 +21,18 @@ if (!defined('OSMANLI_LOGIN_COOLDOWN_SEC')) {
 }
 
 /**
+ * إرسال ترويسات الأمان القياسية عبر HTTP عندما لا تكون الترويسات قد أُرسلت بعد.
+ */
+function sendSecurityHeaders(): void {
+    if (headers_sent()) {
+        return;
+    }
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+}
+
+/**
  * تحديد ما إذا كان الاتصال الحالي يتم عبر HTTPS.
  */
 function isHttpsRequest(): bool {
@@ -40,6 +52,7 @@ function isHttpsRequest(): bool {
  * تهيئة الجلسة بإعدادات كوكيز آمنة (HttpOnly, SameSite, Secure عند HTTPS).
  */
 function initSecureSession(): void {
+    sendSecurityHeaders();
     if (session_status() !== PHP_SESSION_NONE) {
         return;
     }

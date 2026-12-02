@@ -348,6 +348,7 @@ function resetNegativeFeedbackFields() {
     img.src = String(item.image_url || "images/knafeh_charcoal.jpg");
     img.alt = String(item.name || "");
     img.loading = "lazy";
+    img.decoding = "async";
     img.addEventListener("error", () => {
       img.src = "images/knafeh_charcoal.jpg";
     }, { once: true });

@@ -11,6 +11,8 @@
  * index.php - الواجهة العامة لمنيو عصملي - أبو سير 1854
  */
 
+require_once __DIR__ . '/security_helpers.php';
+sendSecurityHeaders();
 require_once __DIR__ . '/db.php';
 
 $db_items = [];
@@ -289,7 +291,7 @@ $category_subtitles = [
                 <?php $variants = $db_variants[$item['id']] ?? []; ?>
                 <article class="menu-card">
                   <div class="card-media-wrapper">
-                    <img src="<?= htmlspecialchars($item['image_url']) ?>" alt="<?= htmlspecialchars($item['name']) ?>" class="card-img" loading="lazy" onerror="this.src='images/knafeh_charcoal.jpg'">
+                    <img src="<?= htmlspecialchars($item['image_url']) ?>" alt="<?= htmlspecialchars($item['name']) ?>" class="card-img" loading="lazy" decoding="async" onerror="this.src='images/knafeh_charcoal.jpg'">
                     <span class="card-badge"><i class="fa-solid <?= $icon ?>"></i> <?= htmlspecialchars($category_name) ?></span>
                   </div>
                   <div class="card-body">

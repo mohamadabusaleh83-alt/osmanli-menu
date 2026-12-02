@@ -59,22 +59,28 @@ function deleteUploadedImageIfManaged(?string $imagePath): void {
 
 /**
  * Validate and store an uploaded dish image, returning its relative path.
+ * Optionally defers deletion of $existingPath so callers can delete only after DB commit.
  */
-function handleImageUpload($file, ?string $existingPath = null): string {
-    if (!isset($file) || $file['error'] === UPLOAD_ERR_NO_FILE) {
+function handleImageUpload($file, ?string $existingPath = null, bool $deletePrevious = true): string {
+    if (!isset($file) || !is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return $existingPath ?: 'images/knafeh_charcoal.jpg';
     }
 
-    if ($file['error'] !== UPLOAD_ERR_OK) {
-        throw new Exception("خطأ أثناء رفع الصورة: رمز الخطأ " . $file['error']);
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        throw new Exception("خطأ أثناء رفع الصورة: رمز الخطأ " . (int)($file['error'] ?? -1));
     }
 
-    if ($file['size'] > 10 * 1024 * 1024) {
+    if (($file['size'] ?? 0) > 10 * 1024 * 1024) {
         throw new Exception("حجم الصورة كبير جداً، الحد الأقصى المسموح به هو 10 ميغابايت.");
     }
 
+    $tmpName = (string)($file['tmp_name'] ?? '');
+    if ($tmpName === '' || (PHP_SAPI !== 'cli' && !is_uploaded_file($tmpName)) || !is_file($tmpName)) {
+        throw new Exception("الملف المرفوع غير صالح.");
+    }
+
     $finfo = new finfo(FILEINFO_MIME_TYPE);
-    $mime = $finfo->file($file['tmp_name']);
+    $mime = $finfo->file($tmpName);
     $allowedMimes = [
         'image/jpeg' => 'jpg',
         'image/png'  => 'png',
@@ -82,8 +88,13 @@ function handleImageUpload($file, ?string $existingPath = null): string {
         'image/gif'  => 'gif'
     ];
 
-    if (!array_key_exists($mime, $allowedMimes)) {
+    if (!is_string($mime) || !array_key_exists($mime, $allowedMimes)) {
         throw new Exception("صيغة الصورة غير مدعومة. الصيغ المسموحة: JPG, PNG, WEBP, GIF.");
+    }
+
+    $imgInfo = @getimagesize($tmpName);
+    if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1]) || ($imgInfo['mime'] ?? '') !== $mime) {
+        throw new Exception("الملف المرفوع لا يطابق صورة صالحة أو أبعاده غير سليمة.");
     }
 
     $ext = $allowedMimes[$mime];
@@ -92,14 +103,17 @@ function handleImageUpload($file, ?string $existingPath = null): string {
         mkdir($uploadDir, 0755, true);
     }
 
-    $filename = 'dish_' . uniqid() . '_' . time() . '.' . $ext;
+    $filename = 'dish_' . uniqid('', true) . '_' . time() . '.' . $ext;
+    $filename = str_replace('.', '', pathinfo($filename, PATHINFO_FILENAME)) . '.' . $ext;
     $destination = $uploadDir . '/' . $filename;
 
-    if (!move_uploaded_file($file['tmp_name'], $destination)) {
+    if (!move_uploaded_file($tmpName, $destination)) {
         throw new Exception("فشل نقل الملف المرفوع إلى مجلد uploads.");
     }
 
-    deleteUploadedImageIfManaged($existingPath);
+    if ($deletePrevious) {
+        deleteUploadedImageIfManaged($existingPath);
+    }
 
     return 'uploads/' . $filename;
 }
@@ -114,8 +128,8 @@ function extractVariantsFromPost(): array {
 
     if (is_array($names) && is_array($prices)) {
         for ($i = 0; $i < count($names); $i++) {
-            $sname = trim($names[$i] ?? '');
-            $sprice = trim($prices[$i] ?? '');
+            $sname = trim((string)($names[$i] ?? ''));
+            $sprice = trim((string)($prices[$i] ?? ''));
             if ($sname !== '' && is_numeric($sprice) && floatval($sprice) >= 0) {
                 $variants[] = [
                     'size_name' => $sname,
@@ -140,10 +154,10 @@ function extractVariantsFromPost(): array {
  * Parse menu item fields and computed base price from the current POST payload.
  */
 function extractMenuItemPayloadFromPost(): array {
-    $name = trim($_POST['name'] ?? '');
-    $description = trim($_POST['description'] ?? '');
-    $category = trim($_POST['category'] ?? '');
-    $customCategory = trim($_POST['custom_category'] ?? '');
+    $name = trim((string)($_POST['name'] ?? ''));
+    $description = trim((string)($_POST['description'] ?? ''));
+    $category = trim((string)($_POST['category'] ?? ''));
+    $customCategory = trim((string)($_POST['custom_category'] ?? ''));
     $isAvailable = isset($_POST['is_available']) ? 1 : 0;
 
     if (!empty($customCategory)) {
@@ -198,8 +212,12 @@ function handleAdminAddItem(PDO $pdo): void {
     } elseif (empty($payload['category'])) {
         $_SESSION['flash_error'] = 'يرجى اختيار أو إدخال قسم للصنف.';
     } else {
+        $uploadedNewImage = null;
         try {
-            $imageUrl = handleImageUpload($_FILES['image'] ?? null);
+            $imageUrl = handleImageUpload($_FILES['image'] ?? null, null, false);
+            if (strpos($imageUrl, 'uploads/') === 0) {
+                $uploadedNewImage = $imageUrl;
+            }
 
             $pdo->beginTransaction();
 
@@ -224,12 +242,14 @@ function handleAdminAddItem(PDO $pdo): void {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
+            deleteUploadedImageIfManaged($uploadedNewImage);
             error_log('Admin add item DB error: ' . $e->getMessage());
             $_SESSION['flash_error'] = "فشلت الإضافة بسبب خطأ في قاعدة البيانات.";
         } catch (Exception $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
+            deleteUploadedImageIfManaged($uploadedNewImage);
             $_SESSION['flash_error'] = "فشلت الإضافة: " . $e->getMessage();
         }
     }
@@ -247,6 +267,7 @@ function handleAdminEditItem(PDO $pdo): void {
     if ($id <= 0 || empty($payload['name'])) {
         $_SESSION['flash_error'] = 'بيانات التعديل غير مكتملة.';
     } else {
+        $uploadedNewImage = null;
         try {
             $imgStmt = $pdo->prepare("SELECT image_url FROM menu_items WHERE id = ?");
             $imgStmt->execute([$id]);
@@ -255,7 +276,10 @@ function handleAdminEditItem(PDO $pdo): void {
                 ? $dbExistingImage
                 : 'images/knafeh_charcoal.jpg';
 
-            $imageUrl = handleImageUpload($_FILES['image'] ?? null, $existingImage);
+            $imageUrl = handleImageUpload($_FILES['image'] ?? null, $existingImage, false);
+            if ($imageUrl !== $existingImage && strpos($imageUrl, 'uploads/') === 0) {
+                $uploadedNewImage = $imageUrl;
+            }
 
             $pdo->beginTransaction();
 
@@ -275,17 +299,22 @@ function handleAdminEditItem(PDO $pdo): void {
             saveItemVariants($pdo, $id, $payload['variants'], true);
 
             $pdo->commit();
+            if ($uploadedNewImage !== null) {
+                deleteUploadedImageIfManaged($existingImage);
+            }
             $_SESSION['flash_success'] = "تم تحديث بيانات وأسعار الصنف [{$payload['name']}] بنجاح (" . count($payload['variants']) . " أحجام)!";
         } catch (PDOException $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
+            deleteUploadedImageIfManaged($uploadedNewImage);
             error_log('Admin edit item DB error: ' . $e->getMessage());
             $_SESSION['flash_error'] = "فشل التعديل بسبب خطأ في قاعدة البيانات.";
         } catch (Exception $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
+            deleteUploadedImageIfManaged($uploadedNewImage);
             $_SESSION['flash_error'] = "فشل التعديل: " . $e->getMessage();
         }
     }
@@ -294,23 +323,30 @@ function handleAdminEditItem(PDO $pdo): void {
 }
 
 /**
- * Handle deleting a menu item and any managed uploaded image.
+ * Handle deleting a menu item and any managed uploaded image atomically.
  */
 function handleAdminDeleteItem(PDO $pdo): void {
     $id = intval($_POST['id'] ?? 0);
     if ($id > 0) {
         try {
+            $pdo->beginTransaction();
             $stmt = $pdo->prepare("SELECT name, image_url FROM menu_items WHERE id = ?");
             $stmt->execute([$id]);
             $item = $stmt->fetch();
 
             if ($item) {
-                deleteUploadedImageIfManaged($item['image_url']);
                 $delStmt = $pdo->prepare("DELETE FROM menu_items WHERE id = ?");
                 $delStmt->execute([$id]);
+                $pdo->commit();
+                deleteUploadedImageIfManaged($item['image_url']);
                 $_SESSION['flash_success'] = "تم حذف الصنف [{$item['name']}] نهائياً مع كافة أحجامه.";
+            } else {
+                $pdo->commit();
             }
         } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             error_log('Admin delete item DB error: ' . $e->getMessage());
             $_SESSION['flash_error'] = "فشل الحذف بسبب خطأ في قاعدة البيانات.";
         }
@@ -348,7 +384,7 @@ function handleAdminToggleItemStatus(PDO $pdo): void {
  * Handle adding an optional menu addon.
  */
 function handleAdminAddAddon(PDO $pdo): void {
-    $addonName = trim($_POST['addon_name'] ?? '');
+    $addonName = trim((string)($_POST['addon_name'] ?? ''));
     $addonPrice = floatval($_POST['addon_price'] ?? 0);
     if (!empty($addonName) && $addonPrice >= 0) {
         try {

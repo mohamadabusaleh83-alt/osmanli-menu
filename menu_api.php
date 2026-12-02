@@ -11,6 +11,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 
 require_once __DIR__ . '/security_helpers.php';
+sendSecurityHeaders();
 require_once __DIR__ . '/db.php';
 
 $originCheck = resolveAuthorizedRequestOrigin();
