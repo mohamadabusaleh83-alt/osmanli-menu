@@ -80,15 +80,118 @@ function resetNegativeFeedbackFields() {
   }
 }
 
+function handleCardImageError(img) {
+  if (!img || (img.dataset && img.dataset.fallbackApplied === "1")) return;
+  if (img.dataset) img.dataset.fallbackApplied = "1";
+  const wrapper = typeof img.closest === "function" ? img.closest(".card-media-wrapper") : null;
+  if (!wrapper) {
+    img.style.display = "none";
+    return;
+  }
+  wrapper.classList.add("card-media-pattern");
+  const iconClass = img.getAttribute("data-fallback-icon") || "fa-utensils";
+  const itemName = img.getAttribute("data-fallback-name") || img.alt || "";
+  const art = document.createElement("div");
+  art.className = "ottoman-pattern-art";
+  const iconEl = document.createElement("i");
+  iconEl.className = "fa-solid " + iconClass;
+  iconEl.setAttribute("aria-hidden", "true");
+  const nameSpan = document.createElement("span");
+  nameSpan.className = "pattern-item-name";
+  nameSpan.textContent = itemName;
+  art.append(iconEl, nameSpan);
+  if (typeof img.replaceWith === "function") {
+    img.replaceWith(art);
+  }
+}
+
 (function initOsmanliMenu() {
   document.addEventListener("DOMContentLoaded", () => {
     setupCategoryNav();
     setupDynamicSizeChips();
+    setupTrayDepositsOrder();
     setupShareMenu();
     setupFeedbackSystem();
     setupPhoneLinks();
     setupLivePublicMenuSync();
   });
+
+  // ========================================================
+  // 1.5 تفاعل قسم تواصي الكنافة بالصينية وطلب الواتساب
+  // ========================================================
+  function setupTrayDepositsOrder() {
+    let selectedTrayLabel = "";
+    let selectedDeposit = "";
+    let selectedType = "ناعمة";
+
+    function updateTrayOrderPanel() {
+      const panel = document.getElementById("trayOrderPanel");
+      const summary = document.getElementById("traySelectedSummary");
+      const waBtn = document.getElementById("trayWhatsappBtn");
+      const customWrap = document.getElementById("trayCustomTypeWrap");
+      const customInput = document.getElementById("trayCustomTypeInput");
+      if (!panel || !waBtn || !selectedTrayLabel) return;
+
+      if (customWrap) {
+        customWrap.hidden = selectedType !== "أخرى";
+      }
+
+      const customText = (selectedType === "أخرى" && customInput && customInput.value.trim() !== "")
+        ? "أخرى (" + customInput.value.trim() + ")"
+        : selectedType;
+
+      if (summary) {
+        summary.textContent = "المحدد: " + selectedTrayLabel + " | رهن الصينية: " + selectedDeposit + " ₪ (مسترد)";
+      }
+
+      const msg = [
+        "السلام عليكم، أود طلب تواصي كنافة بالصينية:",
+        "- الحجم: " + selectedTrayLabel,
+        "- نوع الكنافة: " + customText,
+        "- رهن الصينية: " + selectedDeposit + " ₪ (مسترد بالكامل عند الإرجاع)"
+      ].join("\n");
+
+      waBtn.href = "https://wa.me/970598001608?text=" + encodeURIComponent(msg);
+      panel.hidden = false;
+    }
+
+    document.addEventListener("click", (e) => {
+      const trayCard = e.target.closest(".tray-deposit-card");
+      if (trayCard) {
+        document.querySelectorAll(".tray-deposit-card").forEach(card => {
+          card.classList.remove("selected");
+          card.setAttribute("aria-pressed", "false");
+        });
+        trayCard.classList.add("selected");
+        trayCard.setAttribute("aria-pressed", "true");
+        selectedTrayLabel = trayCard.getAttribute("data-tray-label") || "";
+        selectedDeposit = trayCard.getAttribute("data-deposit") || "0";
+        updateTrayOrderPanel();
+        return;
+      }
+
+      const typeChip = e.target.closest(".knafeh-type-chip");
+      if (typeChip) {
+        const container = typeChip.closest(".tray-type-chips");
+        if (container) {
+          container.querySelectorAll(".knafeh-type-chip").forEach(btn => {
+            btn.classList.remove("active");
+            btn.setAttribute("aria-pressed", "false");
+          });
+        }
+        typeChip.classList.add("active");
+        typeChip.setAttribute("aria-pressed", "true");
+        selectedType = typeChip.getAttribute("data-knafeh-type") || "ناعمة";
+        updateTrayOrderPanel();
+      }
+    });
+
+    document.addEventListener("input", (e) => {
+      if (e.target && e.target.id === "trayCustomTypeInput") {
+        updateTrayOrderPanel();
+      }
+    });
+  }
 
   // ========================================================
   // 1. إدارة الأحجام والأسعار الديناميكية (Dynamic Size Chips)
@@ -343,24 +446,40 @@ function resetNegativeFeedbackFields() {
   function buildMenuCardElement(item, categoryName, catIcon) {
     const article = createEl("article", "menu-card");
 
-    const mediaWrap = createEl("div", "card-media-wrapper");
-    const img = createEl("img", "card-img");
-    img.src = String(item.image_url || "images/knafeh_charcoal.jpg");
-    img.alt = String(item.name || "");
-    img.loading = "lazy";
-    img.decoding = "async";
-    img.addEventListener("error", () => {
-      img.src = "images/knafeh_charcoal.jpg";
-    }, { once: true });
+    const rawImg = item.image_url ? String(item.image_url).trim() : "";
+    const mediaWrap = createEl("div", rawImg ? "card-media-wrapper" : "card-media-wrapper card-media-pattern");
+    if (rawImg) {
+      const img = createEl("img", "card-img");
+      img.src = rawImg;
+      img.alt = String(item.name || "");
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.setAttribute("data-fallback-icon", catIcon);
+      img.setAttribute("data-fallback-name", String(item.name || ""));
+      img.addEventListener("error", () => {
+        handleCardImageError(img);
+      }, { once: true });
+      mediaWrap.appendChild(img);
+    } else {
+      const art = createEl("div", "ottoman-pattern-art");
+      const iconEl = createEl("i", "fa-solid " + catIcon);
+      iconEl.setAttribute("aria-hidden", "true");
+      const nameSpan = createEl("span", "pattern-item-name", String(item.name || ""));
+      art.append(iconEl, nameSpan);
+      mediaWrap.appendChild(art);
+    }
     const badge = createEl("span", "card-badge");
     badge.append(createEl("i", "fa-solid " + catIcon), " " + categoryName);
-    mediaWrap.append(img, badge);
+    mediaWrap.appendChild(badge);
 
     const body = createEl("div", "card-body");
     const title = createEl("h3", "card-title", String(item.name || ""));
+    const defaultDesc = categoryName === "المشاريب"
+      ? "مشروب بارد ومنعش."
+      : "محضر طازجاً على الأصول التراثية بالسمن البلدي والقطر المعطر.";
     const descText = (item.description && String(item.description).trim() !== "")
       ? String(item.description)
-      : "محضر طازجاً على الأصول التراثية بالسمن البلدي والقطر المعطر.";
+      : defaultDesc;
     const desc = createEl("p", "card-desc", descText);
     body.append(title, desc);
 
@@ -424,6 +543,91 @@ function resetNegativeFeedbackFields() {
     return article;
   }
 
+  function buildTraysSectionElement(trays) {
+    const section = createEl("section", "menu-section trays-section");
+    section.id = "cat-section-trays";
+    section.setAttribute("aria-label", "تواصي الكنافة بالصينية");
+
+    const secHeader = createEl("div", "section-header");
+    const titleWrap = createEl("div", "section-title-wrap");
+    titleWrap.appendChild(createEl("i", "fa-solid fa-crown section-icon"));
+    const textWrap = document.createElement("div");
+    textWrap.append(
+      createEl("h2", "section-title", "تواصي الكنافة بالصينية"),
+      createEl("span", "section-subtitle", "لكافة أنواع الكنافة النابلسية والخاصة")
+    );
+    titleWrap.appendChild(textWrap);
+    secHeader.append(titleWrap, createEl("span", "section-counter", trays.length + " أحجام"));
+    section.appendChild(secHeader);
+
+    const notice = createEl("p", "trays-notice-bar");
+    const noticeIcon = createEl("i", "fa-solid fa-circle-info gold-icon");
+    noticeIcon.setAttribute("aria-hidden", "true");
+    notice.append(noticeIcon, " ", createEl("span", null, "تبدأ التواصي من 2 كيلو – رهن الصينية مسترد بالكامل عند إرجاعها للمحل"));
+    section.appendChild(notice);
+
+    const grid = createEl("div", "trays-grid");
+    grid.id = "traysGrid";
+    trays.forEach(tr => {
+      const label = String(tr.tray_label || "");
+      const deposit = formatApiPrice(tr.deposit_amount);
+      const isWide = label.includes("صدر كبير");
+      const btn = createEl("button", "tray-deposit-card" + (isWide ? " tray-card-wide" : ""));
+      btn.type = "button";
+      btn.setAttribute("data-tray-label", label);
+      btn.setAttribute("data-deposit", deposit);
+      btn.setAttribute("aria-pressed", "false");
+
+      const top = createEl("div", "tray-card-top");
+      top.append(createEl("span", "tray-card-title", label), createEl("span", "tray-refund-badge", "مسترد"));
+      const bottom = createEl("div", "tray-card-bottom");
+      bottom.append(createEl("span", "tray-deposit-label", "قيمة الرهن"), createEl("span", "tray-deposit-amount", deposit + " ₪"));
+      btn.append(top, bottom);
+      grid.appendChild(btn);
+    });
+    section.appendChild(grid);
+
+    const panel = createEl("div", "tray-order-panel");
+    panel.id = "trayOrderPanel";
+    panel.hidden = true;
+    const summary = createEl("div", "tray-selected-summary");
+    summary.id = "traySelectedSummary";
+
+    const typeSel = createEl("div", "tray-type-selector");
+    typeSel.appendChild(createEl("span", "tray-type-label", "اختر نوع الكنافة:"));
+    const chips = createEl("div", "tray-type-chips");
+    chips.setAttribute("role", "radiogroup");
+    chips.setAttribute("aria-label", "نوع الكنافة للتواصي");
+    ["ناعمة", "خشنة", "بين نارين", "أخرى"].forEach((tName, idx) => {
+      const chip = createEl("button", "knafeh-type-chip" + (idx === 0 ? " active" : ""), tName);
+      chip.type = "button";
+      chip.setAttribute("data-knafeh-type", tName);
+      chip.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
+      chips.appendChild(chip);
+    });
+    const customWrap = createEl("div", "tray-custom-type-wrap");
+    customWrap.id = "trayCustomTypeWrap";
+    customWrap.hidden = true;
+    const customInput = createEl("input", "tray-custom-type-input");
+    customInput.type = "text";
+    customInput.id = "trayCustomTypeInput";
+    customInput.maxLength = 80;
+    customInput.placeholder = "اكتب نوع الكنافة المطلوب (اختياري)...";
+    customWrap.appendChild(customInput);
+    typeSel.append(chips, customWrap);
+
+    const waBtn = createEl("a", "btn-tray-whatsapp");
+    waBtn.id = "trayWhatsappBtn";
+    waBtn.href = "https://wa.me/970598001608";
+    waBtn.target = "_blank";
+    waBtn.rel = "noopener noreferrer";
+    waBtn.append(createEl("i", "fa-brands fa-whatsapp"), " ", createEl("span", null, "اطلب تواصي عبر واتساب"));
+
+    panel.append(summary, typeSel, waBtn);
+    section.appendChild(panel);
+    return section;
+  }
+
   function renderPublicMenuFromApi(data, mainContainer) {
     const grouped = new Map();
     data.items.forEach(item => {
@@ -442,6 +646,7 @@ function resetNegativeFeedbackFields() {
       if (!orderedCategories.includes(cat)) orderedCategories.push(cat);
     });
 
+    const trays = Array.isArray(data.tray_deposits) ? data.tray_deposits : [];
     const iconMap = data.category_icons || {};
     const subtitleMap = data.category_subtitles || {};
     const navList = document.querySelector("#sticky-categories-nav .categories-list");
@@ -458,6 +663,14 @@ function resetNegativeFeedbackFields() {
         li.appendChild(a);
         navFragment.appendChild(li);
       });
+      if (trays.length > 0) {
+        const li = document.createElement("li");
+        const a = createEl("a", "category-nav-link");
+        a.href = "#cat-section-trays";
+        a.append(createEl("i", "fa-solid fa-crown"), " تواصي الكنافة بالصينية");
+        li.appendChild(a);
+        navFragment.appendChild(li);
+      }
       navList.replaceChildren(navFragment);
     }
 
@@ -503,6 +716,10 @@ function resetNegativeFeedbackFields() {
       const addonsWrap = buildAddonsCardElement(addons);
       addonsWrap.style.marginTop = "2rem";
       sectionsFragment.appendChild(addonsWrap);
+    }
+
+    if (trays.length > 0) {
+      sectionsFragment.appendChild(buildTraysSectionElement(trays));
     }
 
     mainContainer.replaceChildren(sectionsFragment);

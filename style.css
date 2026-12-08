@@ -57,6 +57,9 @@
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 130px;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
@@ -66,7 +69,9 @@ body {
   line-height: 1.6;
   direction: rtl;
   text-align: right;
+  max-width: 100%;
   overflow-x: hidden;
+  overflow-x: clip;
   min-height: 100vh;
 }
 
@@ -568,12 +573,21 @@ a {
   z-index: 90;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
   padding: 0.65rem 0;
+  max-width: 100%;
+}
+
+.categories-nav-wrapper > .container {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .categories-list {
   display: flex;
   gap: 0.65rem;
   overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+  -webkit-overflow-scrolling: touch;
   list-style: none;
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -690,6 +704,7 @@ a {
   border: 1px solid rgba(14, 42, 34, 0.08);
   display: flex;
   flex-direction: column;
+  min-width: 0;
   transition: var(--transition);
   position: relative;
 }
@@ -1583,6 +1598,10 @@ a {
 }
 
 @media (max-width: 640px) {
+  .container {
+    padding-left: 0.9rem;
+    padding-right: 0.9rem;
+  }
   .btn-text-desktop {
     display: none;
   }
@@ -1604,14 +1623,33 @@ a {
     font-size: 0.8rem;
     gap: 0.4rem;
   }
+  .section-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .section-title {
+    font-size: 1.45rem;
+  }
   .menu-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .pricing-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .addons-card {
+    padding: 1.15rem 1rem;
   }
   .addons-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+  .addon-chip {
+    padding: 0.55rem 0.65rem;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+  .footer-contact p {
+    flex-wrap: wrap;
   }
   .announcement-content {
     flex-direction: column;
@@ -2436,6 +2474,259 @@ a {
   .btn-google-maps-cta {
     font-size: 0.92rem;
     padding: 12px 14px;
+  }
+}
+
+/* ================= تواصي الكنافة بالصينية & ضبط تدفق الهاتف ================= */
+.announcement-left,
+.announcement-right,
+.header-container > *,
+.section-header > *,
+.section-title-wrap > *,
+.card-body,
+.pricing-container,
+.addons-card,
+.addon-chip,
+.instagram-card > *,
+.feedback-cta-card > *,
+.footer-content > * {
+  min-width: 0;
+}
+
+.trays-notice-bar {
+  background: var(--color-gold-light);
+  border: 1px solid var(--color-gold-border);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.trays-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.tray-deposit-card {
+  background: var(--color-bg-card);
+  border: 1.5px solid rgba(198, 146, 20, 0.35);
+  border-radius: 14px;
+  padding: 0.95rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  text-align: right;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition);
+  min-width: 0;
+  width: 100%;
+}
+
+.tray-deposit-card:hover {
+  border-color: var(--color-gold);
+  background: var(--color-gold-light);
+  transform: translateY(-2px);
+}
+
+.tray-deposit-card.selected {
+  background: var(--color-primary);
+  border-color: var(--color-gold-bright);
+  box-shadow: var(--shadow-md);
+}
+
+.tray-card-wide {
+  grid-column: 1 / -1;
+}
+
+.tray-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.tray-card-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--color-primary);
+  line-height: 1.3;
+}
+
+.tray-deposit-card.selected .tray-card-title {
+  color: #ffffff;
+}
+
+.tray-refund-badge {
+  background: rgba(25, 135, 84, 0.14);
+  color: #146c43;
+  border: 1px solid rgba(25, 135, 84, 0.35);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tray-deposit-card.selected .tray-refund-badge {
+  background: rgba(46, 213, 115, 0.2);
+  color: #79f7a2;
+  border-color: rgba(46, 213, 115, 0.45);
+}
+
+.tray-card-bottom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  border-top: 1px dashed rgba(14, 42, 34, 0.12);
+  padding-top: 0.5rem;
+}
+
+.tray-deposit-card.selected .tray-card-bottom {
+  border-top-color: rgba(255, 255, 255, 0.2);
+}
+
+.tray-deposit-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.tray-deposit-card.selected .tray-deposit-label {
+  color: #cfd8d4;
+}
+
+.tray-deposit-amount {
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: var(--color-gold);
+  font-family: 'Cinzel', var(--font-arabic);
+}
+
+.tray-deposit-card.selected .tray-deposit-amount {
+  color: var(--color-gold-bright);
+}
+
+.tray-order-panel {
+  margin-top: 1.25rem;
+  background: var(--color-bg-card);
+  border: 2px solid var(--color-gold);
+  border-radius: 16px;
+  padding: 1.25rem;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.tray-order-panel[hidden] {
+  display: none;
+}
+
+.tray-selected-summary {
+  background: var(--color-bg-subtle);
+  color: var(--color-primary);
+  border-radius: 10px;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.tray-type-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.tray-type-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.tray-type-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.knafeh-type-chip {
+  background: var(--color-bg-subtle);
+  border: 1.5px solid rgba(14, 42, 34, 0.15);
+  color: var(--color-primary);
+  border-radius: var(--radius-full);
+  padding: 0.45rem 1rem;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.knafeh-type-chip.active {
+  background: var(--color-primary);
+  color: #ffffff;
+  border-color: var(--color-gold);
+}
+
+.tray-custom-type-wrap[hidden] {
+  display: none;
+}
+
+.tray-custom-type-input {
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--color-gold-border);
+  background: var(--color-bg-base);
+  font-family: inherit;
+  font-size: 0.92rem;
+  color: var(--color-text-main);
+}
+
+.btn-tray-whatsapp {
+  background: linear-gradient(135deg, var(--color-whatsapp) 0%, var(--color-whatsapp-dark) 100%);
+  color: #ffffff;
+  border-radius: var(--radius-full);
+  padding: 0.85rem 1.4rem;
+  font-size: 1rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  box-shadow: 0 6px 18px rgba(37, 211, 102, 0.3);
+  transition: var(--transition);
+}
+
+.btn-tray-whatsapp:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(37, 211, 102, 0.45);
+}
+
+@media (max-width: 640px) {
+  .trays-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+  .tray-deposit-card {
+    padding: 0.8rem 0.75rem;
+  }
+  .tray-card-title {
+    font-size: 0.92rem;
+  }
+  .toast-notification {
+    white-space: normal;
+    text-align: center;
   }
 }
 

@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 function resolveMenuAssetUrl(string $rawPath): string {
     $path = ltrim(trim($rawPath), '/');
     if ($path === '') {
-        $path = 'images/knafeh_charcoal.jpg';
+        return '';
     }
     if (preg_match('#^https?://#i', $path)) {
         return $path;
@@ -89,7 +89,8 @@ try {
         'الكنافة',
         'حلويات شرقية وتركية وشامية',
         'البوكسات والمشكل',
-        'النثريات والإضافات (البوظة، القشطة، النواشف)'
+        'النثريات والإضافات (البوظة، القشطة، النواشف)',
+        'المشاريب'
     ];
 
     $categorySubtitles = [
@@ -97,6 +98,7 @@ try {
         'حلويات شرقية وتركية وشامية' => 'تشكيلة الحلويات التراثية والتركية الفاخرة بأجود المكونات',
         'البوكسات والمشكل' => 'تشكيلات مشكلة وهدايا فاخرة لكافة المناسبات والزيارات',
         'النثريات والإضافات (البوظة، القشطة، النواشف)' => 'معمول العيد، بوظة فاخرة، قشطة بلدية ونواشف طازجة',
+        'المشاريب' => 'مشروبات باردة ومنعشة',
     ];
 
     $categoryIcons = [
@@ -104,7 +106,24 @@ try {
         'حلويات شرقية وتركية وشامية' => 'fa-gem',
         'البوكسات والمشكل' => 'fa-box-open',
         'النثريات والإضافات (البوظة، القشطة، النواشف)' => 'fa-ice-cream',
+        'المشاريب' => 'fa-bottle-water',
     ];
+
+    $trayDeposits = [];
+    try {
+        $trayStmt = $pdo->query("SELECT id, tray_label, deposit_amount, notes, sort_order FROM tray_deposits WHERE is_active = 1 ORDER BY sort_order ASC, id ASC");
+        foreach ($trayStmt->fetchAll() as $tr) {
+            $trayDeposits[] = [
+                'id'             => (int)$tr['id'],
+                'tray_label'     => (string)$tr['tray_label'],
+                'deposit_amount' => (float)$tr['deposit_amount'],
+                'notes'          => $tr['notes'] !== null ? (string)$tr['notes'] : null,
+                'sort_order'     => (int)$tr['sort_order'],
+            ];
+        }
+    } catch (PDOException $e) {
+        $trayDeposits = [];
+    }
 
     $items = [];
     foreach ($rawItems as $row) {
@@ -132,6 +151,7 @@ try {
         'category_icons'     => $categoryIcons,
         'items'              => $items,
         'addons'             => $addons,
+        'tray_deposits'      => $trayDeposits,
     ], JSON_UNESCAPED_UNICODE);
 } catch (Exception $e) {
     error_log('Osmanli menu_api error: ' . $e->getMessage());

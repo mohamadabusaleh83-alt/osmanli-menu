@@ -39,7 +39,8 @@ function getCategorySortOrder(string $category): int {
         'الكنافة' => 1,
         'حلويات شرقية وتركية وشامية' => 2,
         'البوكسات والمشكل' => 3,
-        'النثريات والإضافات (البوظة، القشطة، النواشف)' => 4
+        'النثريات والإضافات (البوظة، القشطة، النواشف)' => 4,
+        'المشاريب' => 5
     ];
     return $map[$category] ?? 1;
 }
@@ -63,7 +64,7 @@ function deleteUploadedImageIfManaged(?string $imagePath): void {
  */
 function handleImageUpload($file, ?string $existingPath = null, bool $deletePrevious = true): string {
     if (!isset($file) || !is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-        return $existingPath ?: 'images/knafeh_charcoal.jpg';
+        return $existingPath !== null ? $existingPath : '';
     }
 
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
@@ -272,9 +273,7 @@ function handleAdminEditItem(PDO $pdo): void {
             $imgStmt = $pdo->prepare("SELECT image_url FROM menu_items WHERE id = ?");
             $imgStmt->execute([$id]);
             $dbExistingImage = $imgStmt->fetchColumn();
-            $existingImage = is_string($dbExistingImage) && $dbExistingImage !== ''
-                ? $dbExistingImage
-                : 'images/knafeh_charcoal.jpg';
+            $existingImage = is_string($dbExistingImage) ? trim($dbExistingImage) : '';
 
             $imageUrl = handleImageUpload($_FILES['image'] ?? null, $existingImage, false);
             if ($imageUrl !== $existingImage && strpos($imageUrl, 'uploads/') === 0) {
@@ -452,6 +451,138 @@ function handleAdminDeleteFeedback(PDO $pdo): void {
 }
 
 /**
+ * Parse tray deposit payload fields from POST input.
+ */
+function extractTrayPayloadFromPost(): array {
+    $label = trim((string)($_POST['tray_label'] ?? ''));
+    $amountRaw = trim((string)($_POST['deposit_amount'] ?? '0'));
+    $amount = is_numeric($amountRaw) ? floatval($amountRaw) : -1.0;
+    $notes = trim((string)($_POST['notes'] ?? ''));
+    $sortOrder = intval($_POST['sort_order'] ?? 0);
+    $isActive = isset($_POST['is_active']) ? 1 : 0;
+
+    return [
+        'tray_label'     => $label,
+        'deposit_amount' => $amount,
+        'notes'          => $notes !== '' ? $notes : null,
+        'sort_order'     => $sortOrder,
+        'is_active'      => $isActive,
+    ];
+}
+
+/**
+ * Handle adding a tray deposit option inside a PDO transaction.
+ */
+function handleAdminAddTray(PDO $pdo): void {
+    $payload = extractTrayPayloadFromPost();
+    if ($payload['tray_label'] === '' || $payload['deposit_amount'] < 0) {
+        $_SESSION['flash_error'] = 'يرجى إدخال اسم الصينية وقيمة رهن صالحة.';
+        redirectToAdminDashboard('#trays-section');
+    }
+
+    try {
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare("INSERT INTO tray_deposits (tray_label, deposit_amount, notes, sort_order, is_active) VALUES (?, ?, ?, ?, ?)");
+        $stmt->execute([
+            $payload['tray_label'],
+            $payload['deposit_amount'],
+            $payload['notes'],
+            $payload['sort_order'],
+            $payload['is_active'],
+        ]);
+        $pdo->commit();
+        $_SESSION['flash_success'] = "تمت إضافة حجم التواصي [{$payload['tray_label']}] برهن {$payload['deposit_amount']} ₪ بنجاح.";
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Admin add tray DB error: ' . $e->getMessage());
+        $_SESSION['flash_error'] = "تعذر إضافة الصينية بسبب خطأ في قاعدة البيانات.";
+    }
+
+    redirectToAdminDashboard('#trays-section');
+}
+
+/**
+ * Handle editing an existing tray deposit option inside a PDO transaction.
+ */
+function handleAdminEditTray(PDO $pdo): void {
+    $id = intval($_POST['tray_id'] ?? 0);
+    $payload = extractTrayPayloadFromPost();
+    if ($id <= 0 || $payload['tray_label'] === '' || $payload['deposit_amount'] < 0) {
+        $_SESSION['flash_error'] = 'بيانات تعديل الصينية غير مكتملة.';
+        redirectToAdminDashboard('#trays-section');
+    }
+
+    try {
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare("UPDATE tray_deposits SET tray_label = ?, deposit_amount = ?, notes = ?, sort_order = ?, is_active = ? WHERE id = ?");
+        $stmt->execute([
+            $payload['tray_label'],
+            $payload['deposit_amount'],
+            $payload['notes'],
+            $payload['sort_order'],
+            $payload['is_active'],
+            $id,
+        ]);
+        $pdo->commit();
+        $_SESSION['flash_success'] = "تم تحديث حجم التواصي [{$payload['tray_label']}] بنجاح.";
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Admin edit tray DB error: ' . $e->getMessage());
+        $_SESSION['flash_error'] = "تعذر تعديل الصينية بسبب خطأ في قاعدة البيانات.";
+    }
+
+    redirectToAdminDashboard('#trays-section');
+}
+
+/**
+ * Handle toggling active state for a tray deposit option inside a PDO transaction.
+ */
+function handleAdminToggleTray(PDO $pdo): void {
+    $id = intval($_POST['tray_id'] ?? 0);
+    if ($id > 0) {
+        try {
+            $pdo->beginTransaction();
+            $pdo->prepare("UPDATE tray_deposits SET is_active = 1 - is_active WHERE id = ?")->execute([$id]);
+            $pdo->commit();
+            $_SESSION['flash_success'] = "تم تحديث حالة توفر الصينية بنجاح.";
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Admin toggle tray DB error: ' . $e->getMessage());
+            $_SESSION['flash_error'] = "تعذر تحديث حالة الصينية بسبب خطأ في قاعدة البيانات.";
+        }
+    }
+    redirectToAdminDashboard('#trays-section');
+}
+
+/**
+ * Handle deleting a tray deposit option inside a PDO transaction.
+ */
+function handleAdminDeleteTray(PDO $pdo): void {
+    $id = intval($_POST['tray_id'] ?? 0);
+    if ($id > 0) {
+        try {
+            $pdo->beginTransaction();
+            $pdo->prepare("DELETE FROM tray_deposits WHERE id = ?")->execute([$id]);
+            $pdo->commit();
+            $_SESSION['flash_success'] = "تم حذف الصينية من قائمة التواصي بنجاح.";
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Admin delete tray DB error: ' . $e->getMessage());
+            $_SESSION['flash_error'] = "تعذر حذف الصينية بسبب خطأ في قاعدة البيانات.";
+        }
+    }
+    redirectToAdminDashboard('#trays-section');
+}
+
+/**
  * Verify CSRF token and dispatch state-changing admin POST actions.
  */
 function handleAdminPostRequest(PDO $pdo): void {
@@ -487,6 +618,18 @@ function handleAdminPostRequest(PDO $pdo): void {
         case 'delete_addon':
             handleAdminDeleteAddon($pdo);
             break;
+        case 'add_tray':
+            handleAdminAddTray($pdo);
+            break;
+        case 'edit_tray':
+            handleAdminEditTray($pdo);
+            break;
+        case 'toggle_tray':
+            handleAdminToggleTray($pdo);
+            break;
+        case 'delete_tray':
+            handleAdminDeleteTray($pdo);
+            break;
         case 'delete_feedback':
             handleAdminDeleteFeedback($pdo);
             break;
@@ -494,7 +637,7 @@ function handleAdminPostRequest(PDO $pdo): void {
 }
 
 /**
- * Fetch KPI metrics, filtered menu items with variants, addons, and customer feedback.
+ * Fetch KPI metrics, filtered menu items with variants, addons, trays, and customer feedback.
  */
 function fetchAdminDashboardData(PDO $pdo, string $filterCategory, string $filterStatus, string $searchQuery): array {
     $stats = $pdo->query("SELECT 
@@ -514,6 +657,9 @@ function fetchAdminDashboardData(PDO $pdo, string $filterCategory, string $filte
 
     $feedbackItems = $pdo->query("SELECT * FROM customer_feedback ORDER BY created_at DESC")->fetchAll();
     $categoriesList = $pdo->query("SELECT category FROM menu_items GROUP BY category ORDER BY MIN(sort_order) ASC, category ASC")->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('المشاريب', $categoriesList, true)) {
+        $categoriesList[] = 'المشاريب';
+    }
 
     $sql = "SELECT * FROM menu_items WHERE 1=1";
     $params = [];
@@ -554,6 +700,13 @@ function fetchAdminDashboardData(PDO $pdo, string $filterCategory, string $filte
 
     $addons = $pdo->query("SELECT * FROM item_addons ORDER BY id ASC")->fetchAll();
 
+    $trayDeposits = [];
+    try {
+        $trayDeposits = $pdo->query("SELECT * FROM tray_deposits ORDER BY sort_order ASC, id ASC")->fetchAll();
+    } catch (PDOException $e) {
+        $trayDeposits = [];
+    }
+
     return [
         'stats'                => $stats,
         'variants_total_count' => $variantsTotalCount,
@@ -562,6 +715,7 @@ function fetchAdminDashboardData(PDO $pdo, string $filterCategory, string $filte
         'feedback_items'       => $feedbackItems,
         'categories_list'      => $categoriesList,
         'items'                => $items,
-        'addons'               => $addons
+        'addons'               => $addons,
+        'tray_deposits'        => $trayDeposits
     ];
 }

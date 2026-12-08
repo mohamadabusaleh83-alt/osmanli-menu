@@ -7,6 +7,7 @@
 CREATE DATABASE IF NOT EXISTS `osmanli_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE `osmanli_db`;
 
+DROP TABLE IF EXISTS `tray_deposits`;
 DROP TABLE IF EXISTS `customer_feedback`;
 DROP TABLE IF EXISTS `item_variants`;
 DROP TABLE IF EXISTS `item_addons`;
@@ -76,7 +77,13 @@ INSERT INTO `menu_items` (`id`, `name`, `description`, `price`, `category`, `sor
 (30, 'غريبة محشية فستق حلبي', 'ضيافة شامية فاخرة بالسمن البلدي (/ للقطعة)', 5.00, 'النثريات والإضافات (البوظة، القشطة، النواشف)', 4, 'uploads/dish_6aca286f82545_1791633519.jpg', 1),
 (31, 'معمول عجوة المدينة الفاخرة', 'ضيافة شامية فاخرة بالسمن البلدي (/ 1 كيلو)', 40.00, 'النثريات والإضافات (البوظة، القشطة، النواشف)', 4, 'uploads/dish_6aca186bec8c8_1791629419.jpg', 1),
 (32, 'معمول جوز', 'ضيافة شامية فاخرة بالسمن البلدي (/ 1 كيلو)', 55.00, 'النثريات والإضافات (البوظة، القشطة، النواشف)', 4, 'uploads/dish_6acbb2c4f04d1_1791734468.jpg', 1),
-(33, 'معمول فستق حلبي', 'ضيافة شامية فاخرة بالسمن البلدي (/ 1 كيلو)', 80.00, 'النثريات والإضافات (البوظة، القشطة، النواشف)', 4, 'uploads/dish_6aca182e271df_1791629358.jpg', 1);
+(33, 'معمول فستق حلبي', 'ضيافة شامية فاخرة بالسمن البلدي (/ 1 كيلو)', 80.00, 'النثريات والإضافات (البوظة، القشطة، النواشف)', 4, 'uploads/dish_6aca182e271df_1791629358.jpg', 1),
+(37, 'عصير', '', 3.00, 'المشاريب', 5, '', 1),
+(38, 'Blu', '', 4.00, 'المشاريب', 5, '', 1),
+(39, 'Xl', '', 4.00, 'المشاريب', 5, '', 1),
+(40, 'ماء صغير', '', 1.00, 'المشاريب', 5, '', 1),
+(41, 'ماء كبير', '', 4.00, 'المشاريب', 5, '', 1),
+(42, 'Fresher', '', 3.00, 'المشاريب', 5, '', 1);
 
 -- 3. جدول الأحجام والأسعار لكل صنف (Item Variants / Prices Table)
 CREATE TABLE `item_variants` (
@@ -177,7 +184,13 @@ INSERT INTO `item_variants` (`item_id`, `size_name`, `price`) VALUES
 (2, 'S', 12.00),
 (2, 'M', 22.00),
 (2, 'L', 42.00),
-(2, 'XL', 60.00);
+(2, 'XL', 60.00),
+(37, 'سعر موحد', 3.00),
+(38, 'سعر موحد', 4.00),
+(39, 'سعر موحد', 4.00),
+(40, 'سعر موحد', 1.00),
+(41, 'سعر موحد', 4.00),
+(42, 'سعر موحد', 3.00);
 
 -- 4. جدول الإضافات الاختيارية (Item Add-ons Table)
 CREATE TABLE `item_addons` (
@@ -206,3 +219,24 @@ CREATE TABLE `customer_feedback` (
 
 INSERT INTO `customer_feedback` (`rating`, `comment`, `customer_name`) VALUES
 (5, 'أطيب كنافة ومبرومة في نابلس، طعم السمن البلدي خرافي والخدمة ممتازة جداً!', 'زبون من نابلس');
+
+-- 6. جدول رهن صواني التواصي (Tray Deposits Table)
+CREATE TABLE `tray_deposits` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `tray_label` VARCHAR(100) NOT NULL,
+  `deposit_amount` DECIMAL(10, 2) NOT NULL,
+  `notes` VARCHAR(255) DEFAULT NULL,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `tray_deposits` (`tray_label`, `deposit_amount`, `notes`, `sort_order`, `is_active`) VALUES
+('صينية 2 ك', 10.00, NULL, 1, 1),
+('صينية 2.5 ك', 15.00, NULL, 2, 1),
+('صينية 3 ك', 18.00, NULL, 3, 1),
+('صينية 3.5 ك', 20.00, NULL, 4, 1),
+('صينية 4 ك', 25.00, NULL, 5, 1),
+('صينية 5 ك', 30.00, NULL, 6, 1),
+('مستطيلة صغيرة', 30.00, NULL, 7, 1),
+('مستطيلة وسط', 35.00, NULL, 8, 1),
+('صدر كبير', 60.00, NULL, 9, 1);

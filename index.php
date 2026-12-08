@@ -18,6 +18,7 @@ require_once __DIR__ . '/db.php';
 $db_items = [];
 $db_variants = [];
 $db_addons = [];
+$db_trays = [];
 $db_load_error = null;
 
 try {
@@ -36,6 +37,14 @@ try {
     // جلب الإضافات المتوفرة (is_available = 1)
     $addStmt = $pdo->query("SELECT * FROM item_addons WHERE is_available = 1 ORDER BY id ASC");
     $db_addons = $addStmt->fetchAll();
+
+    // جلب صواني التواصي ورهنها (is_active = 1)
+    try {
+        $trayStmt = $pdo->query("SELECT id, tray_label, deposit_amount, notes, sort_order FROM tray_deposits WHERE is_active = 1 ORDER BY sort_order ASC, id ASC");
+        $db_trays = $trayStmt->fetchAll();
+    } catch (PDOException $e) {
+        $db_trays = [];
+    }
 } catch (Exception $e) {
     error_log('Osmanli menu load error: ' . $e->getMessage());
     $db_load_error = 'تعذر جلب أحدث بيانات المنيو مؤقتاً. يرجى المحاولة بعد قليل.';
@@ -46,7 +55,8 @@ $categories_order = [
     'الكنافة',
     'حلويات شرقية وتركية وشامية',
     'البوكسات والمشكل',
-    'النثريات والإضافات (البوظة، القشطة، النواشف)'
+    'النثريات والإضافات (البوظة، القشطة، النواشف)',
+    'المشاريب'
 ];
 
 // تجميع الأصناف أولاً
@@ -78,6 +88,7 @@ $category_icons = [
     'حلويات شرقية وتركية وشامية' => 'fa-gem',
     'البوكسات والمشكل' => 'fa-box-open',
     'النثريات والإضافات (البوظة، القشطة، النواشف)' => 'fa-ice-cream',
+    'المشاريب' => 'fa-bottle-water',
     'كنافة' => 'fa-fire-burner',
     'حلويات شرقية وتركية' => 'fa-gem',
     'نثريات ومعمول' => 'fa-box-archive',
@@ -90,6 +101,7 @@ $category_subtitles = [
     'حلويات شرقية وتركية وشامية' => 'تشكيلة الحلويات التراثية والتركية الفاخرة بأجود المكونات',
     'البوكسات والمشكل' => 'تشكيلات مشكلة وهدايا فاخرة لكافة المناسبات والزيارات',
     'النثريات والإضافات (البوظة، القشطة، النواشف)' => 'معمول العيد، بوظة فاخرة، قشطة بلدية ونواشف طازجة',
+    'المشاريب' => 'مشروبات باردة ومنعشة',
 ];
 ?>
 <!DOCTYPE html>
@@ -236,7 +248,7 @@ $category_subtitles = [
   <?php endif; ?>
 
   <!-- Sticky Categories Navigation -->
-  <?php if (!empty($grouped_menu)): ?>
+  <?php if (!empty($grouped_menu) || !empty($db_trays)): ?>
     <nav class="categories-nav-wrapper" id="sticky-categories-nav" aria-label="أقسام المنيو">
       <div class="container">
         <ul class="categories-list">
@@ -251,6 +263,13 @@ $category_subtitles = [
               </a>
             </li>
           <?php endforeach; ?>
+          <?php if (!empty($db_trays)): ?>
+            <li>
+              <a href="#cat-section-trays" class="category-nav-link <?= $idx === 0 ? 'active' : '' ?>">
+                <i class="fa-solid fa-crown"></i> تواصي الكنافة بالصينية
+              </a>
+            </li>
+          <?php endif; ?>
         </ul>
       </div>
     </nav>
@@ -288,15 +307,37 @@ $category_subtitles = [
 
             <div class="menu-grid">
               <?php foreach ($items as $item): ?>
-                <?php $variants = $db_variants[$item['id']] ?? []; ?>
+                <?php
+                  $variants = $db_variants[$item['id']] ?? [];
+                  $raw_img = trim((string)($item['image_url'] ?? ''));
+                  $has_valid_img = false;
+                  if ($raw_img !== '') {
+                      $has_valid_img = preg_match('#^https?://#i', $raw_img)
+                          ? true
+                          : is_file(__DIR__ . '/' . ltrim($raw_img, '/'));
+                  }
+                  $default_desc = ($category_name === 'المشاريب')
+                      ? 'مشروب بارد ومنعش.'
+                      : 'محضر طازجاً على الأصول التراثية بالسمن البلدي والقطر المعطر.';
+                ?>
                 <article class="menu-card">
-                  <div class="card-media-wrapper">
-                    <img src="<?= htmlspecialchars($item['image_url']) ?>" alt="<?= htmlspecialchars($item['name']) ?>" class="card-img" loading="lazy" decoding="async" onerror="this.src='images/knafeh_charcoal.jpg'">
-                    <span class="card-badge"><i class="fa-solid <?= $icon ?>"></i> <?= htmlspecialchars($category_name) ?></span>
-                  </div>
+                  <?php if ($has_valid_img): ?>
+                    <div class="card-media-wrapper">
+                      <img src="<?= htmlspecialchars($raw_img) ?>" alt="<?= htmlspecialchars($item['name']) ?>" class="card-img" loading="lazy" decoding="async" data-fallback-icon="<?= htmlspecialchars($icon) ?>" data-fallback-name="<?= htmlspecialchars($item['name']) ?>" onerror="handleCardImageError(this)">
+                      <span class="card-badge"><i class="fa-solid <?= $icon ?>"></i> <?= htmlspecialchars($category_name) ?></span>
+                    </div>
+                  <?php else: ?>
+                    <div class="card-media-wrapper card-media-pattern">
+                      <div class="ottoman-pattern-art">
+                        <i class="fa-solid <?= $icon ?>" aria-hidden="true"></i>
+                        <span class="pattern-item-name"><?= htmlspecialchars($item['name']) ?></span>
+                      </div>
+                      <span class="card-badge"><i class="fa-solid <?= $icon ?>"></i> <?= htmlspecialchars($category_name) ?></span>
+                    </div>
+                  <?php endif; ?>
                   <div class="card-body">
                     <h3 class="card-title"><?= htmlspecialchars($item['name']) ?></h3>
-                    <p class="card-desc"><?= htmlspecialchars($item['description'] ?: 'محضر طازجاً على الأصول التراثية بالسمن البلدي والقطر المعطر.') ?></p>
+                    <p class="card-desc"><?= htmlspecialchars($item['description'] ?: $default_desc) ?></p>
                     
                     <?php if (count($variants) > 1): ?>
                       <!-- متعدد الأحجام والأسعار (Multiple Sizes & Dynamic Pricing) -->
@@ -394,6 +435,71 @@ $category_subtitles = [
             </div>
           </div>
         </div>
+      <?php endif; ?>
+
+      <?php if (!empty($db_trays)): ?>
+        <!-- قسم تواصي الكنافة بالصينية -->
+        <section id="cat-section-trays" class="menu-section trays-section" aria-label="تواصي الكنافة بالصينية">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <i class="fa-solid fa-crown section-icon"></i>
+              <div>
+                <h2 class="section-title">تواصي الكنافة بالصينية</h2>
+                <span class="section-subtitle">لكافة أنواع الكنافة النابلسية والخاصة</span>
+              </div>
+            </div>
+            <span class="section-counter"><?= count($db_trays) ?> أحجام</span>
+          </div>
+
+          <p class="trays-notice-bar">
+            <i class="fa-solid fa-circle-info gold-icon" aria-hidden="true"></i>
+            <span>تبدأ التواصي من 2 كيلو – رهن الصينية مسترد بالكامل عند إرجاعها للمحل</span>
+          </p>
+
+          <div class="trays-grid" id="traysGrid">
+            <?php foreach ($db_trays as $tray): ?>
+              <?php $is_wide_tray = (mb_strpos((string)$tray['tray_label'], 'صدر كبير') !== false); ?>
+              <button type="button"
+                      class="tray-deposit-card <?= $is_wide_tray ? 'tray-card-wide' : '' ?>"
+                      data-tray-label="<?= htmlspecialchars($tray['tray_label']) ?>"
+                      data-deposit="<?= number_format((float)$tray['deposit_amount'], 0) ?>"
+                      aria-pressed="false">
+                <div class="tray-card-top">
+                  <span class="tray-card-title"><?= htmlspecialchars($tray['tray_label']) ?></span>
+                  <span class="tray-refund-badge">مسترد</span>
+                </div>
+                <div class="tray-card-bottom">
+                  <span class="tray-deposit-label">قيمة الرهن</span>
+                  <span class="tray-deposit-amount"><?= number_format((float)$tray['deposit_amount'], 0) ?> ₪</span>
+                </div>
+              </button>
+            <?php endforeach; ?>
+          </div>
+
+          <div class="tray-order-panel" id="trayOrderPanel" hidden>
+            <div class="tray-selected-summary" id="traySelectedSummary"></div>
+            <div class="tray-type-selector">
+              <span class="tray-type-label">اختر نوع الكنافة:</span>
+              <div class="tray-type-chips" role="radiogroup" aria-label="نوع الكنافة للتواصي">
+                <button type="button" class="knafeh-type-chip active" data-knafeh-type="ناعمة" aria-pressed="true">ناعمة</button>
+                <button type="button" class="knafeh-type-chip" data-knafeh-type="خشنة" aria-pressed="false">خشنة</button>
+                <button type="button" class="knafeh-type-chip" data-knafeh-type="بين نارين" aria-pressed="false">بين نارين</button>
+                <button type="button" class="knafeh-type-chip" data-knafeh-type="أخرى" aria-pressed="false">أخرى</button>
+              </div>
+              <div class="tray-custom-type-wrap" id="trayCustomTypeWrap" hidden>
+                <input type="text" id="trayCustomTypeInput" class="tray-custom-type-input" maxlength="80" placeholder="اكتب نوع الكنافة المطلوب (اختياري)...">
+              </div>
+            </div>
+            <a href="https://wa.me/970598001608"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="btn-tray-whatsapp"
+               id="trayWhatsappBtn">
+              <i class="fa-brands fa-whatsapp"></i>
+              <span>اطلب تواصي عبر واتساب</span>
+            </a>
+          </div>
+        </section>
       <?php endif; ?>
 
     </div>

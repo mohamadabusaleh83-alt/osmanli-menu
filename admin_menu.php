@@ -54,6 +54,14 @@ extract($dashboard);
       --border-gold: rgba(212, 175, 55, 0.35);
       --text-muted: #b3c2be;
     }
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      overflow-x: clip;
+    }
     body {
       background: #05130e;
       color: #fff;
@@ -351,6 +359,16 @@ extract($dashboard);
       background: #05130e;
       box-shadow: 0 3px 10px rgba(0,0,0,0.3);
     }
+    .dish-thumb-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--color-gold);
+      background: radial-gradient(circle, #133a2f 0%, #071712 100%);
+      font-size: 1.25rem;
+    }
     .dish-thumb {
       width: 100%;
       height: 100%;
@@ -481,7 +499,7 @@ extract($dashboard);
     }
     .addons-grid-admin {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
       gap: 15px;
     }
     .addon-card-admin {
@@ -492,7 +510,33 @@ extract($dashboard);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
+      min-width: 0;
       transition: border-color 0.2s;
+    }
+    .tray-refund-pill-admin {
+      display: inline-block;
+      margin-right: 6px;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: rgba(40, 167, 69, 0.2);
+      color: #4cd964;
+      border: 1px solid rgba(40, 167, 69, 0.45);
+    }
+    .dashboard-container,
+    .kpi-grid,
+    .kpi-card,
+    .toolbar-card,
+    .toolbar-left,
+    .table-card,
+    .addons-mgmt-card,
+    .feedback-mgmt-card,
+    .modal-dialog,
+    .form-row > * {
+      min-width: 0;
+      max-width: 100%;
     }
     .addon-card-admin:hover {
       border-color: var(--color-gold);
@@ -928,6 +972,10 @@ extract($dashboard);
         width: 100%;
         gap: 10px;
       }
+      .search-input-wrap {
+        min-width: 0;
+        width: 100%;
+      }
       .search-input-wrap input,
       .filter-select {
         width: 100%;
@@ -958,11 +1006,17 @@ extract($dashboard);
         min-height: 40px;
         border-radius: 8px;
       }
+      .modal-overlay {
+        padding: 10px;
+      }
       .modal-dialog {
-        width: 96%;
-        max-width: 96vw;
-        margin: 10px auto;
+        width: 100%;
+        max-width: 100%;
+        margin: 0 auto;
         border-radius: 14px;
+      }
+      .addons-grid-admin {
+        grid-template-columns: minmax(0, 1fr);
       }
       .modal-header {
         padding: 14px 18px;
@@ -1189,7 +1243,13 @@ extract($dashboard);
                   <td style="color: var(--text-muted); font-family: 'Cinzel', serif;"><?= $item['id'] ?></td>
                   <td>
                     <div class="dish-thumb-wrap">
-                      <img src="<?= htmlspecialchars($item['image_url']) ?>" alt="<?= htmlspecialchars($item['name']) ?>" class="dish-thumb" onerror="this.src='images/knafeh_charcoal.jpg'">
+                      <?php $thumbUrl = trim((string)($item['image_url'] ?? '')); ?>
+                      <?php if ($thumbUrl !== ''): ?>
+                        <img src="<?= htmlspecialchars($thumbUrl) ?>" alt="<?= htmlspecialchars($item['name']) ?>" class="dish-thumb" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';">
+                        <div class="dish-thumb-placeholder" style="display:none;"><i class="fa-solid fa-image"></i></div>
+                      <?php else: ?>
+                        <div class="dish-thumb-placeholder"><i class="fa-solid fa-image"></i></div>
+                      <?php endif; ?>
                     </div>
                   </td>
                   <td>
@@ -1297,6 +1357,58 @@ extract($dashboard);
             </div>
           </div>
         <?php endforeach; ?>
+      </div>
+    </section>
+
+    <!-- قسم إدارة رهن صواني التواصي (Tray Deposits Management) -->
+    <section class="addons-mgmt-card" id="trays-section">
+      <div class="addons-mgmt-header">
+        <div>
+          <h3><i class="fa-solid fa-crown gold-icon"></i> رهن صواني التواصي</h3>
+          <span style="color: var(--text-muted); font-size: 0.88rem;">إدارة أحجام الصواني وقيم الرهن المستردة في قسم تواصي الكنافة بالصينية</span>
+        </div>
+        <button type="button" class="btn-add-variant-row" onclick="openModal('addTrayModal')">
+          <i class="fa-solid fa-plus"></i> إضافة حجم صينية
+        </button>
+      </div>
+
+      <div class="addons-grid-admin">
+        <?php if (empty($tray_deposits)): ?>
+          <div style="grid-column: 1 / -1; text-align: center; padding: 24px; color: var(--text-muted);">
+            لا توجد صواني مسجلة حالياً.
+          </div>
+        <?php else: ?>
+          <?php foreach ($tray_deposits as $tr): ?>
+            <div class="addon-card-admin <?= $tr['is_active'] ? '' : 'disabled' ?>">
+              <div class="addon-admin-info">
+                <strong><?= htmlspecialchars($tr['tray_label']) ?></strong>
+                <span><?= number_format((float)$tr['deposit_amount'], 0) ?> ₪</span>
+                <span class="tray-refund-pill-admin">مسترد</span>
+              </div>
+              <div class="table-actions">
+                <form method="POST" action="admin_menu.php" style="display:inline;">
+                  <?= renderCsrfField($csrf_token) ?>
+                  <input type="hidden" name="action" value="toggle_tray">
+                  <input type="hidden" name="tray_id" value="<?= (int)$tr['id'] ?>">
+                  <button type="submit" class="btn-action-icon <?= $tr['is_active'] ? 'btn-toggle-on' : 'btn-toggle-off' ?>" title="<?= $tr['is_active'] ? 'تعطيل الصينية' : 'تفعيل الصينية' ?>">
+                    <i class="fa-solid <?= $tr['is_active'] ? 'fa-toggle-on' : 'fa-toggle-off' ?>"></i>
+                  </button>
+                </form>
+                <button type="button" class="btn-action-icon btn-edit-item" title="تعديل حجم الصينية والرهن" onclick='openEditTrayModal(<?= json_encode($tr, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>)'>
+                  <i class="fa-solid fa-pen-to-square"></i>
+                </button>
+                <form method="POST" action="admin_menu.php" style="display:inline;" onsubmit="return confirm('هل تريد حذف هذا الحجم من قائمة التواصي بالتأكيد؟');">
+                  <?= renderCsrfField($csrf_token) ?>
+                  <input type="hidden" name="action" value="delete_tray">
+                  <input type="hidden" name="tray_id" value="<?= (int)$tr['id'] ?>">
+                  <button type="submit" class="btn-action-icon btn-delete-item" title="حذف الصينية">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                </form>
+              </div>
+            </div>
+          <?php endforeach; ?>
+        <?php endif; ?>
       </div>
     </section>
 
@@ -1557,6 +1669,7 @@ extract($dashboard);
             <label>الصورة الحالية / استبدال الصورة</label>
             <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 10px;">
               <img id="edit_current_img" src="" alt="الصورة الحالية" style="width: 70px; height: 70px; object-fit: cover; border-radius: 10px; border: 1px solid var(--color-gold);">
+              <span id="edit_no_img_badge" style="display: none; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--border-gold); color: var(--color-gold); font-size: 0.85rem;"><i class="fa-solid fa-image"></i> بدون صورة مرفوعة</span>
               <span style="font-size: 0.85rem; color: var(--text-muted);">إذا كنت لا تريد تغيير الصورة، اترك حقل الرفع فارغاً.</span>
             </div>
             <div class="file-input-wrapper">
@@ -1636,6 +1749,91 @@ extract($dashboard);
         <div class="modal-footer">
           <button type="button" class="btn-modal-cancel" onclick="closeModal('addAddonModal')">إلغاء</button>
           <button type="submit" class="btn-modal-submit">حفظ الإضافة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       مودال 5: إضافة حجم صينية تواصي (Add Tray Deposit Modal)
+       ======================================================== -->
+  <div class="modal-overlay" id="addTrayModal">
+    <div class="modal-dialog" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fa-solid fa-crown gold-icon"></i> إضافة حجم صينية تواصي</h3>
+        <button type="button" class="btn-close-modal" onclick="closeModal('addTrayModal')">&times;</button>
+      </div>
+      <form method="POST" action="admin_menu.php">
+        <?= renderCsrfField($csrf_token) ?>
+        <input type="hidden" name="action" value="add_tray">
+        <div class="modal-body">
+          <div class="modal-form-group">
+            <label for="add_tray_label">اسم الصينية / الحجم <span style="color:#ff6b6b;">*</span></label>
+            <input type="text" id="add_tray_label" name="tray_label" placeholder="مثال: صينية 6 ك" required>
+          </div>
+          <div class="form-row">
+            <div class="modal-form-group">
+              <label for="add_tray_deposit">قيمة الرهن المسترد (₪) <span style="color:#ff6b6b;">*</span></label>
+              <input type="number" id="add_tray_deposit" name="deposit_amount" step="0.5" min="0" placeholder="مثال: 35" required>
+            </div>
+            <div class="modal-form-group">
+              <label for="add_tray_sort">الترتيب</label>
+              <input type="number" id="add_tray_sort" name="sort_order" value="<?= count($tray_deposits) + 1 ?>" min="0">
+            </div>
+          </div>
+          <div class="modal-form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="is_active" value="1" checked>
+              <span>تفعيل الصينية في المنيو العام</span>
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-modal-cancel" onclick="closeModal('addTrayModal')">إلغاء</button>
+          <button type="submit" class="btn-modal-submit">حفظ الصينية</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       مودال 6: تعديل حجم صينية تواصي (Edit Tray Deposit Modal)
+       ======================================================== -->
+  <div class="modal-overlay" id="editTrayModal">
+    <div class="modal-dialog" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fa-solid fa-pen-to-square gold-icon"></i> تعديل صينية التواصي</h3>
+        <button type="button" class="btn-close-modal" onclick="closeModal('editTrayModal')">&times;</button>
+      </div>
+      <form method="POST" action="admin_menu.php">
+        <?= renderCsrfField($csrf_token) ?>
+        <input type="hidden" name="action" value="edit_tray">
+        <input type="hidden" name="tray_id" id="edit_tray_id">
+        <div class="modal-body">
+          <div class="modal-form-group">
+            <label for="edit_tray_label">اسم الصينية / الحجم <span style="color:#ff6b6b;">*</span></label>
+            <input type="text" id="edit_tray_label" name="tray_label" required>
+          </div>
+          <div class="form-row">
+            <div class="modal-form-group">
+              <label for="edit_tray_deposit">قيمة الرهن المسترد (₪) <span style="color:#ff6b6b;">*</span></label>
+              <input type="number" id="edit_tray_deposit" name="deposit_amount" step="0.5" min="0" required>
+            </div>
+            <div class="modal-form-group">
+              <label for="edit_tray_sort">الترتيب</label>
+              <input type="number" id="edit_tray_sort" name="sort_order" min="0">
+            </div>
+          </div>
+          <div class="modal-form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="is_active" id="edit_tray_active" value="1">
+              <span>الصينية مفعلة في المنيو العام</span>
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-modal-cancel" onclick="closeModal('editTrayModal')">إلغاء</button>
+          <button type="submit" class="btn-modal-submit">حفظ التعديلات</button>
         </div>
       </form>
     </div>
@@ -1738,7 +1936,7 @@ extract($dashboard);
       if (path.startsWith('images/') || path.startsWith('uploads/')) {
         return path;
       }
-      return 'images/knafeh_charcoal.jpg';
+      return '';
     }
 
     // فتح نافذة التعديل وتعبئة البيانات والأحجام
@@ -1748,7 +1946,17 @@ extract($dashboard);
       document.getElementById('edit_desc').value = item.description || '';
       const safeImg = getSafeImagePath(item.image_url);
       document.getElementById('edit_existing_image').value = safeImg;
-      document.getElementById('edit_current_img').src = safeImg;
+      const currentImgEl = document.getElementById('edit_current_img');
+      const noImgBadgeEl = document.getElementById('edit_no_img_badge');
+      if (safeImg) {
+        currentImgEl.src = safeImg;
+        currentImgEl.style.display = 'block';
+        if (noImgBadgeEl) noImgBadgeEl.style.display = 'none';
+      } else {
+        currentImgEl.removeAttribute('src');
+        currentImgEl.style.display = 'none';
+        if (noImgBadgeEl) noImgBadgeEl.style.display = 'inline-flex';
+      }
       document.getElementById('edit_is_available').checked = parseInt(item.is_available, 10) === 1;
 
       // اختيار القسم
@@ -1790,6 +1998,15 @@ extract($dashboard);
       document.getElementById('delete_id').value = id;
       document.getElementById('delete_item_name').textContent = '« ' + String(name ?? '') + ' »';
       openModal('deleteModal');
+    }
+
+    function openEditTrayModal(tray) {
+      document.getElementById('edit_tray_id').value = tray.id;
+      document.getElementById('edit_tray_label').value = tray.tray_label ?? '';
+      document.getElementById('edit_tray_deposit').value = parseFloat(tray.deposit_amount ?? 0);
+      document.getElementById('edit_tray_sort').value = parseInt(tray.sort_order ?? 0, 10);
+      document.getElementById('edit_tray_active').checked = parseInt(tray.is_active ?? 1, 10) === 1;
+      openModal('editTrayModal');
     }
 
     // معاينة الصورة المرفوعة
