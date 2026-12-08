@@ -109,89 +109,11 @@ function handleCardImageError(img) {
   document.addEventListener("DOMContentLoaded", () => {
     setupCategoryNav();
     setupDynamicSizeChips();
-    setupTrayDepositsOrder();
     setupShareMenu();
     setupFeedbackSystem();
     setupPhoneLinks();
     setupLivePublicMenuSync();
   });
-
-  // ========================================================
-  // 1.5 تفاعل قسم تواصي الكنافة بالصينية وطلب الواتساب
-  // ========================================================
-  function setupTrayDepositsOrder() {
-    let selectedTrayLabel = "";
-    let selectedDeposit = "";
-    let selectedType = "ناعمة";
-
-    function updateTrayOrderPanel() {
-      const panel = document.getElementById("trayOrderPanel");
-      const summary = document.getElementById("traySelectedSummary");
-      const waBtn = document.getElementById("trayWhatsappBtn");
-      const customWrap = document.getElementById("trayCustomTypeWrap");
-      const customInput = document.getElementById("trayCustomTypeInput");
-      if (!panel || !waBtn || !selectedTrayLabel) return;
-
-      if (customWrap) {
-        customWrap.hidden = selectedType !== "أخرى";
-      }
-
-      const customText = (selectedType === "أخرى" && customInput && customInput.value.trim() !== "")
-        ? "أخرى (" + customInput.value.trim() + ")"
-        : selectedType;
-
-      if (summary) {
-        summary.textContent = "المحدد: " + selectedTrayLabel + " | رهن الصينية: " + selectedDeposit + " ₪ (مسترد)";
-      }
-
-      const msg = [
-        "السلام عليكم، أود طلب تواصي كنافة بالصينية:",
-        "- الحجم: " + selectedTrayLabel,
-        "- نوع الكنافة: " + customText,
-        "- رهن الصينية: " + selectedDeposit + " ₪ (مسترد بالكامل عند الإرجاع)"
-      ].join("\n");
-
-      waBtn.href = "https://wa.me/970598001608?text=" + encodeURIComponent(msg);
-      panel.hidden = false;
-    }
-
-    document.addEventListener("click", (e) => {
-      const trayCard = e.target.closest(".tray-deposit-card");
-      if (trayCard) {
-        document.querySelectorAll(".tray-deposit-card").forEach(card => {
-          card.classList.remove("selected");
-          card.setAttribute("aria-pressed", "false");
-        });
-        trayCard.classList.add("selected");
-        trayCard.setAttribute("aria-pressed", "true");
-        selectedTrayLabel = trayCard.getAttribute("data-tray-label") || "";
-        selectedDeposit = trayCard.getAttribute("data-deposit") || "0";
-        updateTrayOrderPanel();
-        return;
-      }
-
-      const typeChip = e.target.closest(".knafeh-type-chip");
-      if (typeChip) {
-        const container = typeChip.closest(".tray-type-chips");
-        if (container) {
-          container.querySelectorAll(".knafeh-type-chip").forEach(btn => {
-            btn.classList.remove("active");
-            btn.setAttribute("aria-pressed", "false");
-          });
-        }
-        typeChip.classList.add("active");
-        typeChip.setAttribute("aria-pressed", "true");
-        selectedType = typeChip.getAttribute("data-knafeh-type") || "ناعمة";
-        updateTrayOrderPanel();
-      }
-    });
-
-    document.addEventListener("input", (e) => {
-      if (e.target && e.target.id === "trayCustomTypeInput") {
-        updateTrayOrderPanel();
-      }
-    });
-  }
 
   // ========================================================
   // 1. إدارة الأحجام والأسعار الديناميكية (Dynamic Size Chips)
@@ -474,7 +396,7 @@ function handleCardImageError(img) {
 
     const body = createEl("div", "card-body");
     const title = createEl("h3", "card-title", String(item.name || ""));
-    const defaultDesc = categoryName === "المشاريب"
+    const defaultDesc = categoryName === "المشروبات"
       ? "مشروب بارد ومنعش."
       : "محضر طازجاً على الأصول التراثية بالسمن البلدي والقطر المعطر.";
     const descText = (item.description && String(item.description).trim() !== "")
@@ -546,14 +468,14 @@ function handleCardImageError(img) {
   function buildTraysSectionElement(trays) {
     const section = createEl("section", "menu-section trays-section");
     section.id = "cat-section-trays";
-    section.setAttribute("aria-label", "تواصي الكنافة بالصينية");
+    section.setAttribute("aria-label", "تواصي الكنافة بالصدر");
 
     const secHeader = createEl("div", "section-header");
     const titleWrap = createEl("div", "section-title-wrap");
     titleWrap.appendChild(createEl("i", "fa-solid fa-crown section-icon"));
     const textWrap = document.createElement("div");
     textWrap.append(
-      createEl("h2", "section-title", "تواصي الكنافة بالصينية"),
+      createEl("h2", "section-title", "تواصي الكنافة بالصدر"),
       createEl("span", "section-subtitle", "لكافة أنواع الكنافة النابلسية والخاصة")
     );
     titleWrap.appendChild(textWrap);
@@ -563,7 +485,7 @@ function handleCardImageError(img) {
     const notice = createEl("p", "trays-notice-bar");
     const noticeIcon = createEl("i", "fa-solid fa-circle-info gold-icon");
     noticeIcon.setAttribute("aria-hidden", "true");
-    notice.append(noticeIcon, " ", createEl("span", null, "تبدأ التواصي من 2 كيلو – رهن الصينية مسترد بالكامل عند إرجاعها للمحل"));
+    notice.append(noticeIcon, " ", createEl("span", null, "تبدأ التواصي من 2 كيلو – رهن الصدر مسترد بالكامل عند إرجاعه للمحل"));
     section.appendChild(notice);
 
     const grid = createEl("div", "trays-grid");
@@ -572,59 +494,16 @@ function handleCardImageError(img) {
       const label = String(tr.tray_label || "");
       const deposit = formatApiPrice(tr.deposit_amount);
       const isWide = label.includes("صدر كبير");
-      const btn = createEl("button", "tray-deposit-card" + (isWide ? " tray-card-wide" : ""));
-      btn.type = "button";
-      btn.setAttribute("data-tray-label", label);
-      btn.setAttribute("data-deposit", deposit);
-      btn.setAttribute("aria-pressed", "false");
+      const card = createEl("div", "tray-deposit-card" + (isWide ? " tray-card-wide" : ""));
 
       const top = createEl("div", "tray-card-top");
       top.append(createEl("span", "tray-card-title", label), createEl("span", "tray-refund-badge", "مسترد"));
       const bottom = createEl("div", "tray-card-bottom");
       bottom.append(createEl("span", "tray-deposit-label", "قيمة الرهن"), createEl("span", "tray-deposit-amount", deposit + " ₪"));
-      btn.append(top, bottom);
-      grid.appendChild(btn);
+      card.append(top, bottom);
+      grid.appendChild(card);
     });
     section.appendChild(grid);
-
-    const panel = createEl("div", "tray-order-panel");
-    panel.id = "trayOrderPanel";
-    panel.hidden = true;
-    const summary = createEl("div", "tray-selected-summary");
-    summary.id = "traySelectedSummary";
-
-    const typeSel = createEl("div", "tray-type-selector");
-    typeSel.appendChild(createEl("span", "tray-type-label", "اختر نوع الكنافة:"));
-    const chips = createEl("div", "tray-type-chips");
-    chips.setAttribute("role", "radiogroup");
-    chips.setAttribute("aria-label", "نوع الكنافة للتواصي");
-    ["ناعمة", "خشنة", "بين نارين", "أخرى"].forEach((tName, idx) => {
-      const chip = createEl("button", "knafeh-type-chip" + (idx === 0 ? " active" : ""), tName);
-      chip.type = "button";
-      chip.setAttribute("data-knafeh-type", tName);
-      chip.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
-      chips.appendChild(chip);
-    });
-    const customWrap = createEl("div", "tray-custom-type-wrap");
-    customWrap.id = "trayCustomTypeWrap";
-    customWrap.hidden = true;
-    const customInput = createEl("input", "tray-custom-type-input");
-    customInput.type = "text";
-    customInput.id = "trayCustomTypeInput";
-    customInput.maxLength = 80;
-    customInput.placeholder = "اكتب نوع الكنافة المطلوب (اختياري)...";
-    customWrap.appendChild(customInput);
-    typeSel.append(chips, customWrap);
-
-    const waBtn = createEl("a", "btn-tray-whatsapp");
-    waBtn.id = "trayWhatsappBtn";
-    waBtn.href = "https://wa.me/970598001608";
-    waBtn.target = "_blank";
-    waBtn.rel = "noopener noreferrer";
-    waBtn.append(createEl("i", "fa-brands fa-whatsapp"), " ", createEl("span", null, "اطلب تواصي عبر واتساب"));
-
-    panel.append(summary, typeSel, waBtn);
-    section.appendChild(panel);
     return section;
   }
 
@@ -667,7 +546,7 @@ function handleCardImageError(img) {
         const li = document.createElement("li");
         const a = createEl("a", "category-nav-link");
         a.href = "#cat-section-trays";
-        a.append(createEl("i", "fa-solid fa-crown"), " تواصي الكنافة بالصينية");
+        a.append(createEl("i", "fa-solid fa-crown"), " تواصي الكنافة بالصدر");
         li.appendChild(a);
         navFragment.appendChild(li);
       }

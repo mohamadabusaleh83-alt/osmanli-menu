@@ -56,7 +56,7 @@ $categories_order = [
     'حلويات شرقية وتركية وشامية',
     'البوكسات والمشكل',
     'النثريات والإضافات (البوظة، القشطة، النواشف)',
-    'المشاريب'
+    'المشروبات'
 ];
 
 // تجميع الأصناف أولاً
@@ -88,7 +88,7 @@ $category_icons = [
     'حلويات شرقية وتركية وشامية' => 'fa-gem',
     'البوكسات والمشكل' => 'fa-box-open',
     'النثريات والإضافات (البوظة، القشطة، النواشف)' => 'fa-ice-cream',
-    'المشاريب' => 'fa-bottle-water',
+    'المشروبات' => 'fa-bottle-water',
     'كنافة' => 'fa-fire-burner',
     'حلويات شرقية وتركية' => 'fa-gem',
     'نثريات ومعمول' => 'fa-box-archive',
@@ -101,7 +101,7 @@ $category_subtitles = [
     'حلويات شرقية وتركية وشامية' => 'تشكيلة الحلويات التراثية والتركية الفاخرة بأجود المكونات',
     'البوكسات والمشكل' => 'تشكيلات مشكلة وهدايا فاخرة لكافة المناسبات والزيارات',
     'النثريات والإضافات (البوظة، القشطة، النواشف)' => 'معمول العيد، بوظة فاخرة، قشطة بلدية ونواشف طازجة',
-    'المشاريب' => 'مشروبات باردة ومنعشة',
+    'المشروبات' => 'مشروبات باردة ومنعشة',
 ];
 ?>
 <!DOCTYPE html>
@@ -266,7 +266,7 @@ $category_subtitles = [
           <?php if (!empty($db_trays)): ?>
             <li>
               <a href="#cat-section-trays" class="category-nav-link <?= $idx === 0 ? 'active' : '' ?>">
-                <i class="fa-solid fa-crown"></i> تواصي الكنافة بالصينية
+                <i class="fa-solid fa-crown"></i> تواصي الكنافة بالصدر
               </a>
             </li>
           <?php endif; ?>
@@ -316,7 +316,7 @@ $category_subtitles = [
                           ? true
                           : is_file(__DIR__ . '/' . ltrim($raw_img, '/'));
                   }
-                  $default_desc = ($category_name === 'المشاريب')
+                  $default_desc = ($category_name === 'المشروبات')
                       ? 'مشروب بارد ومنعش.'
                       : 'محضر طازجاً على الأصول التراثية بالسمن البلدي والقطر المعطر.';
                 ?>
@@ -438,13 +438,13 @@ $category_subtitles = [
       <?php endif; ?>
 
       <?php if (!empty($db_trays)): ?>
-        <!-- قسم تواصي الكنافة بالصينية -->
-        <section id="cat-section-trays" class="menu-section trays-section" aria-label="تواصي الكنافة بالصينية">
+        <!-- قسم تواصي الكنافة بالصدر -->
+        <section id="cat-section-trays" class="menu-section trays-section" aria-label="تواصي الكنافة بالصدر">
           <div class="section-header">
             <div class="section-title-wrap">
               <i class="fa-solid fa-crown section-icon"></i>
               <div>
-                <h2 class="section-title">تواصي الكنافة بالصينية</h2>
+                <h2 class="section-title">تواصي الكنافة بالصدر</h2>
                 <span class="section-subtitle">لكافة أنواع الكنافة النابلسية والخاصة</span>
               </div>
             </div>
@@ -453,17 +453,13 @@ $category_subtitles = [
 
           <p class="trays-notice-bar">
             <i class="fa-solid fa-circle-info gold-icon" aria-hidden="true"></i>
-            <span>تبدأ التواصي من 2 كيلو – رهن الصينية مسترد بالكامل عند إرجاعها للمحل</span>
+            <span>تبدأ التواصي من 2 كيلو – رهن الصدر مسترد بالكامل عند إرجاعه للمحل</span>
           </p>
 
           <div class="trays-grid" id="traysGrid">
             <?php foreach ($db_trays as $tray): ?>
               <?php $is_wide_tray = (mb_strpos((string)$tray['tray_label'], 'صدر كبير') !== false); ?>
-              <button type="button"
-                      class="tray-deposit-card <?= $is_wide_tray ? 'tray-card-wide' : '' ?>"
-                      data-tray-label="<?= htmlspecialchars($tray['tray_label']) ?>"
-                      data-deposit="<?= number_format((float)$tray['deposit_amount'], 0) ?>"
-                      aria-pressed="false">
+              <div class="tray-deposit-card <?= $is_wide_tray ? 'tray-card-wide' : '' ?>">
                 <div class="tray-card-top">
                   <span class="tray-card-title"><?= htmlspecialchars($tray['tray_label']) ?></span>
                   <span class="tray-refund-badge">مسترد</span>
@@ -472,32 +468,8 @@ $category_subtitles = [
                   <span class="tray-deposit-label">قيمة الرهن</span>
                   <span class="tray-deposit-amount"><?= number_format((float)$tray['deposit_amount'], 0) ?> ₪</span>
                 </div>
-              </button>
+              </div>
             <?php endforeach; ?>
-          </div>
-
-          <div class="tray-order-panel" id="trayOrderPanel" hidden>
-            <div class="tray-selected-summary" id="traySelectedSummary"></div>
-            <div class="tray-type-selector">
-              <span class="tray-type-label">اختر نوع الكنافة:</span>
-              <div class="tray-type-chips" role="radiogroup" aria-label="نوع الكنافة للتواصي">
-                <button type="button" class="knafeh-type-chip active" data-knafeh-type="ناعمة" aria-pressed="true">ناعمة</button>
-                <button type="button" class="knafeh-type-chip" data-knafeh-type="خشنة" aria-pressed="false">خشنة</button>
-                <button type="button" class="knafeh-type-chip" data-knafeh-type="بين نارين" aria-pressed="false">بين نارين</button>
-                <button type="button" class="knafeh-type-chip" data-knafeh-type="أخرى" aria-pressed="false">أخرى</button>
-              </div>
-              <div class="tray-custom-type-wrap" id="trayCustomTypeWrap" hidden>
-                <input type="text" id="trayCustomTypeInput" class="tray-custom-type-input" maxlength="80" placeholder="اكتب نوع الكنافة المطلوب (اختياري)...">
-              </div>
-            </div>
-            <a href="https://wa.me/970598001608"
-               target="_blank"
-               rel="noopener noreferrer"
-               class="btn-tray-whatsapp"
-               id="trayWhatsappBtn">
-              <i class="fa-brands fa-whatsapp"></i>
-              <span>اطلب تواصي عبر واتساب</span>
-            </a>
           </div>
         </section>
       <?php endif; ?>
