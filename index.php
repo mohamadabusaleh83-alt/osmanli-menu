@@ -123,7 +123,7 @@ $category_subtitles = [
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=<?= @filemtime(__DIR__ . '/style.css') ?: '20261208' ?>">
   <style>
     .db-warning-banner {
       background: rgba(220, 53, 69, 0.2);
@@ -716,6 +716,6 @@ $category_subtitles = [
     <span id="toastMsg">تمت العملية بنجاح!</span>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=<?= @filemtime(__DIR__ . '/app.js') ?: '20261208' ?>"></script>
 </body>
 </html>
